@@ -1,34 +1,37 @@
-# CLAUDE.md — Event Entry (QR invitations & gate check-in)
+# CLAUDE.md — Ospiti (QR invitations & gate check-in)
 
 ## ▶ Where we stopped (read this first, keep it current)
 
-_Last updated: 2026-11-21. Update this section at the end of every working session._
+_Last updated: 2026-11-27. Update this section at the end of every working session._
 
-**Status:** multi-organiser app with super admin and per-event helpers is built and tested locally
-(`npm run test:organisers` 96 checks, `npm run test:checkin` 50 checks, all passing on a production build).
-Latest additions: bulk guest delete (selected / all), super admin can delete any event and has a one-click
-"delete all events with no owner" clean-up, plus redirect fixes (super admin logout, scanner, account page).
-Multi-organiser + helpers + super admin was pushed to `main` as `d078da5` on 2026-11-21 (Vercel deploys from
-`main`). Not yet confirmed by the owner on the live site or a real phone.
+**Status:** the app is now **Ospiti** (`APP_NAME` in `lib/site.ts`). Built and tested locally on 2026-11-27,
+**not committed or pushed yet** (live site still runs `428207c`): new landing page (photos from Pexels in
+`public/landing/`), open sign-up with limits, login with username or email, forgot password by email (Resend),
+profile + Settings (profile, security, appearance, account & limits, help), profile reminder banner,
+getting-started checklist, "How this works" panels + `/dashboard/help` guides, invite card designer (theme, accent,
+lettering, frame, wording) used by the card image, WhatsApp preview and invite page, activity log (per event on
+the Team tab, everything on `/admin`), super admin sign-up switch + default and per-account limits.
+Tests on a production build: `test:organisers` 96, `test:checkin` 50, `test:accounts` 62, all passing.
+The owner tested the previous version on a real phone and it worked.
 
-**Before deploying the multi-organiser version:** run `npm run db:migrate` against the Supabase DB first
-(adds roles, invites, event ownership, event_helpers), then push. Everyone is logged out once.
-After deploy: log in at `/admin` with `ADMIN_PASSWORD` → create an invite link for the organiser the app was
-built for → under "All events", **Move** any old event worth keeping, then **Delete all events with no owner**
-to clear old test events and their guests (the owner expects old test data to be removed, not kept).
-The account created earlier on the live site with the old setup page is now an ordinary organiser account
-(delete it from `/admin` if it isn't needed).
+**Before deploying this version:** run `npm run db:migrate` against Supabase first (adds profile columns,
+`app_config`, `password_resets`, `activity_log`, `events.card_design`), then push. Open sign-up is **on** by
+default (5 events, 1,000 guests per event); switch it at `/admin` → Sign-up & limits. For reset emails add
+`RESEND_API_KEY` + `EMAIL_FROM` in Vercel (needs a domain verified in Resend); without them the live forgot-password
+page tells people to ask the app owner. Still to do on the live site from last time: invite the friend's account,
+Move any old event worth keeping, then **Delete all events with no owner**.
 
-**Who the app is for:** built first for one organiser (a friend of the owner, running a wedding); the owner
-now wants other organisers to use it too, invite-only for now.
+**Who the app is for:** built first for one organiser (a friend of the owner, running a wedding); now open to other
+organisers (open sign-up with limits, switchable to invite-only).
+
+**Private notes:** `PROJECT_NOTES.local.md` in the project folder (gitignored) has the owner's fuller notes.
 
 **Backlog (agreed ideas, not built yet), roughly in priority order:**
-1. Forgot password by email (Resend, free tier). `organisers.email` is already collected at sign-up. Until then
-   the super admin uses **Reset password** (temporary password shown once).
-2. Activity / audit log: who did what (deleted event, undid check-in, removed helper, moved event).
-3. Limits per organiser (events / guests) if the app is ever charged for; open sign-up from the landing page.
-4. Impersonation ("see what this organiser sees") — deliberately skipped for now; opening their events covers it.
-5. Remove the unused `USHER_PIN` line from the local `.env` (nothing reads it any more).
+1. Email verification at sign-up (open sign-up accepts any email today).
+2. Logo: the current mark (ring + spark, `components/Logo.tsx`) is a placeholder until the owner decides.
+3. Bulk invites (email all / WhatsApp Business templates) and RSVP from the invite page.
+4. Impersonation ("see what this organiser sees") — deliberately skipped; opening their events covers it.
+5. Paid plans (Paystack / Flutterwave) if limits ever need to be sold; privacy policy + NDPA data deletion.
 
 ## What this project is
 
@@ -74,6 +77,8 @@ ADMIN_PASSWORD=...            # super admin login at /admin (no username). Chang
 SESSION_SECRET=...            # 32+ random chars for signing cookies
 SITE_URL=...                  # optional, custom domain only; else VERCEL_PROJECT_PRODUCTION_URL (lib/siteUrl.ts)
 NEXT_PUBLIC_EVENT_TIMEZONE=   # optional, default Africa/Lagos
+RESEND_API_KEY=               # optional: forgot-password emails (lib/email.ts); dev without it prints emails to the terminal
+EMAIL_FROM=                   # optional: "Ospiti <hello@verified-domain>"
 ```
 Never commit `.env`. `.env.example` lists every key. `NEXT_PUBLIC_SITE_URL` is legacy (still honoured, not needed).
 
@@ -82,7 +87,7 @@ Never commit `.env`. `.env.example` lists every key. `NEXT_PUBLIC_SITE_URL` is l
 | Who | Login | Area | Session role |
 |---|---|---|---|
 | Super admin (app owner) | `/admin/login`, `ADMIN_PASSWORD` only | `/admin`, `/api/admin/*`; may open any event page under `/dashboard/events/[id]` | `super` |
-| Organiser | `/login` username + password; sign up via invite from super admin | `/dashboard`, `/api/org/*` | `organiser` (account role `organiser`) |
+| Organiser | `/login` username or email + password; sign up at `/signup` (open sign-up) or via invite from super admin | `/dashboard`, `/api/org/*` | `organiser` (account role `organiser`) |
 | Helper | same `/login`; sign up via an event's helper invite (or join with an existing account) | events they were added to | `organiser` (account role `helper`) |
 | Usher | `/scan/join/<token>` + 6-digit PIN | `/scan` for one event | `usher` |
 
@@ -100,7 +105,13 @@ Never commit `.env`. `.env.example` lists every key. `NEXT_PUBLIC_SITE_URL` is l
 - `events` (id, public_id, organiser_id → owner, name, type, hosts, event_date, venue, dress_code, note, photo…)
 - `guests` (id, event_id, code unique, name, phone, email, seats, side, table_no, checked_in_at, checked_in_by, checked_in_usher_id)
 - `ushers` (id, event_id, token, name, phone, pin, active, version, last_login_at)
-- `organisers` = accounts (id, username lowercase unique, email, password_hash scrypt, role organiser|helper, active, version, invite_id, last_login_at)
+- `organisers` = accounts (id, username lowercase unique, email (one account per email, case-insensitive), password_hash scrypt,
+  role organiser|helper, active, version, invite_id, last_login_at, full_name, phone, business_name, guide_hidden_at,
+  profile_reminder_hidden_at, max_events / max_guests_per_event (NULL = app default))
+- `app_config` (one row): open_signup, default max_events, max_guests_per_event. Limits are checked in the create-event,
+  add-guest and import routes (`lib/config.ts`); the event OWNER's limit applies to helpers' additions too.
+- `password_resets` (token SHA-256 only, 60 min, one use, conditional UPDATE) · `activity_log` (actor + event names copied
+  in; `lib/activity.ts`, writes never fail the action) · `events.card_design` JSONB (`lib/cardDesign.ts`, read with `readDesign`)
 - `event_helpers` (event_id, organiser_id)
 - `invites` (id, token, label, created_by, event_id, expires_at, used_at, used_by, revoked_at)
 - `settings`: legacy single row, only used to migrate very old data into `events`
@@ -109,8 +120,12 @@ Never commit `.env`. `.env.example` lists every key. `NEXT_PUBLIC_SITE_URL` is l
 
 ## Pages & routes
 
-- `/` landing (no data). App name = `APP_NAME` in `lib/site.ts`.
-- `/login`, `/signup/[token]` (organiser or helper invite; logged-in accounts can "Join as …"), `/admin/login`.
+- `/` landing (no data; photos in `public/landing`, credits `lib/landingPhotos.ts`). App name = `APP_NAME` in `lib/site.ts`.
+- `/login`, `/signup` (open sign-up, honours `app_config.open_signup`), `/signup/[token]` (organiser or helper invite;
+  logged-in accounts can "Join as …"), `/forgot-password`, `/reset-password/[token]`, `/admin/login`. Shared layout `components/AuthShell.tsx`.
+- `/dashboard/settings?tab=profile|security|appearance|account|help`, `/dashboard/help` (guides in `lib/guides.ts`, also shown
+  per screen by `components/admin/HowTo.tsx`), `/dashboard/events/[id]/card` (designer). `app/dashboard/layout.tsx` loads the
+  account for the header menu + profile reminder (`AccountContext`). `/dashboard/account` redirects to settings.
 - `/admin` super admin: overview numbers, organiser invite links, accounts (turn off/on, make organiser/helper,
   reset password, delete), all events (open, move to another organiser, delete, delete all with no owner).
 - `/dashboard` an account's events (owned + helping); `/dashboard/events/new` (organisers only);
@@ -122,7 +137,9 @@ Never commit `.env`. `.env.example` lists every key. `NEXT_PUBLIC_SITE_URL` is l
 - APIs: `/api/auth/{login,admin,signup,join,usher,logout}`, `/api/org/...` (events, guests, ushers, team,
   invites, account), `/api/admin/...` (invites, organisers, events move), `/api/checkin`, `/api/guests/search`,
   `/api/headcount`, `/api/qr/[code]`, `/api/card/[code]`, `/api/og/[code]`, `/api/photo/[publicId]`.
-- Rate limits (in-memory per IP): logins, sign-up, check-in.
+- Rate limits (in-memory per IP): logins, sign-up, check-in, forgot password (5/15 min), reset, password change.
+- New APIs: `/api/auth/{forgot,reset}`, `/api/org/account` (PATCH profile), `/api/org/account/{password,prefs}`,
+  `/api/org/events/[id]/card` (GET preview image with `?d=<design json>`, PUT save), `/api/admin/config`.
 - **Don't name API paths with words ad blockers block** (`stats`, `analytics`, `track`, `metrics`, `pixel`,
   `beacon`): blocked requests look like "Can't reach the server". The headcount route was renamed from
   `/api/stats` for this reason; the organiser guest page counts from its single guest-list request.
@@ -140,7 +157,9 @@ Normalise for `wa.me`: strip spaces/dashes/`+`; `0XXXXXXXXXX` (11 digits) → `2
 
 ## Testing
 - Start the app (`npm run build && npm start` is more reliable than `npm run dev` for test runs), then
-  `npm run test:organisers` and `npm run test:checkin`. Both log in as super admin with `ADMIN_PASSWORD` from
+  `npm run test:organisers`, `npm run test:checkin` and `npm run test:accounts` (restart the server between them).
+  Local DB: Docker container `wedding-pg` on port 5433 (`docker start wedding-pg`). On Windows a stopped `npm start`
+  can leave `next start` holding port 3000; stop that node process before restarting. Both log in as super admin with `ADMIN_PASSWORD` from
   `.env`, create throwaway `zz-…` accounts/events, and clean up. Restart the server between repeated runs
   (login/sign-up rate limits).
 - Don't run `npm run build` while `npm run dev` is running (they share `.next` and corrupt each other).

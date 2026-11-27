@@ -1,18 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useSiteUrl } from "@/components/SiteUrl";
-import { APP_NAME } from "@/lib/site";
+import { getThemeChoice, setThemeChoice, type ThemeChoice } from "@/lib/theme";
+import { initials, useAccount } from "./AccountContext";
 
 /** Who is looking: an account (organiser or helper) or the super admin. Changes the links in the bar. */
 export type Viewer = "organiser" | "super";
 
+async function logout(to: string) {
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+  window.location.href = to;
+}
+
 /**
  * Top bar for organiser, helper and super admin pages. Pass `event` on pages inside one event to show its tabs.
- * The super admin opens event pages to help; for them "home" is /admin and there is no Account page.
+ * Accounts get a menu (settings, help, theme, log out) and, until their profile is complete, a reminder.
+ * The super admin opens event pages to help; for them "home" is /admin.
  */
 export function AdminHeader({ event, viewer = "organiser" }: { event?: { id: number; name: string }; viewer?: Viewer }) {
   const path = usePathname();
@@ -21,6 +29,7 @@ export function AdminHeader({ event, viewer = "organiser" }: { event?: { id: num
   const tabs = event
     ? [
         [base, "Guests"],
+        [`${base}/card`, "Invite card"],
         [`${base}/ushers`, "Ushers"],
         [`${base}/team`, "Team"],
         [`${base}/details`, "Details"],
@@ -29,30 +38,33 @@ export function AdminHeader({ event, viewer = "organiser" }: { event?: { id: num
     : [];
 
   return (
-    <header className="sticky top-0 z-20 border-b border-ink/10 bg-surface/90 backdrop-blur pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-30 border-b border-ink/10 bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5">
-        <Link href={home} className="min-w-0 mr-auto">
-          <span className="block font-serif text-lg leading-tight sm:text-xl">
-            {APP_NAME}
-            {viewer === "super" && <span className="ml-2 align-middle text-xs font-sans font-semibold text-gold">SUPER ADMIN</span>}
+        <Link href={home} className="mr-auto min-w-0">
+          <span className="flex items-center gap-2">
+            <Logo markClass="h-6 w-6 text-gold" textClass="text-xl" />
+            {viewer === "super" && <span className="ml-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold">Super admin</span>}
           </span>
-          {event && <span className="block truncate text-xs text-ink/60">{event.name}</span>}
+          {event && <span className="mt-0.5 block truncate text-xs text-ink/60">{event.name}</span>}
         </Link>
-        <ThemeToggle />
-        {viewer === "organiser" && (
-          <Link href="/dashboard/account" className="rounded-lg px-3 py-2 text-sm text-ink/60 hover:bg-ink/5">
-            Account
-          </Link>
+        {viewer === "super" ? (
+          <>
+            <ThemeToggle />
+            <button onClick={() => logout("/admin/login")} className="rounded-lg px-3 py-2 text-sm text-ink/70 hover:bg-ink/5">
+              Log out
+            </button>
+          </>
+        ) : (
+          <>
+            <Link
+              href="/dashboard/help"
+              className="hidden h-10 items-center rounded-full px-3 text-sm text-ink/70 hover:bg-ink/5 sm:inline-flex"
+            >
+              Help
+            </Link>
+            <UserMenu />
+          </>
         )}
-        <button
-          onClick={async () => {
-            await fetch("/api/auth/logout", { method: "POST" });
-            window.location.href = viewer === "super" ? "/admin/login" : "/login";
-          }}
-          className="rounded-lg px-3 py-2 text-sm text-ink/60 hover:bg-ink/5"
-        >
-          Log out
-        </button>
       </div>
       {event && (
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
@@ -63,17 +75,142 @@ export function AdminHeader({ event, viewer = "organiser" }: { event?: { id: num
             <Link
               key={href}
               href={href}
-              className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium ${
-                path === href ? "bg-ink text-on-ink" : "hover:bg-ink/5"
-              }`}
+              className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium ${path === href ? "bg-ink text-on-ink" : "hover:bg-ink/5"}`}
             >
               {label}
             </Link>
           ))}
         </nav>
       )}
+      {viewer === "organiser" && <ProfileReminder />}
       <WrongSiteUrlBanner />
     </header>
+  );
+}
+
+/** Avatar button with a small menu: who you are, settings, help, theme, log out. */
+function UserMenu() {
+  const account = useAccount();
+  const [open, setOpen] = useState(false);
+  const [theme, setTheme] = useState<ThemeChoice>("system");
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setTheme(getThemeChoice()), [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const name = account?.displayName ?? "Account";
+  const item = "flex w-full items-center rounded-lg px-3 py-2.5 text-left text-[15px] hover:bg-ink/5";
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1 hover:bg-ink/5 sm:pr-3"
+      >
+        <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-ink text-sm font-semibold text-on-ink">
+          {initials(name)}
+          {account?.missing.length ? (
+            <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-amber-500 ring-2 ring-surface" aria-label="Profile not complete" />
+          ) : null}
+        </span>
+        <span className="hidden max-w-[10rem] truncate text-sm font-medium sm:block">{name}</span>
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-surface p-2 shadow-xl ring-1 ring-ink/10">
+          <div className="px-3 pb-3 pt-2">
+            <p className="truncate font-semibold">{name}</p>
+            <p className="truncate text-sm text-ink/60">
+              @{account?.username} · {account?.role === "helper" ? "Helper" : "Organiser"}
+            </p>
+          </div>
+          <Link role="menuitem" href="/dashboard" className={item} onClick={() => setOpen(false)}>
+            Your events
+          </Link>
+          <Link role="menuitem" href="/dashboard/settings" className={item} onClick={() => setOpen(false)}>
+            Profile
+            {account?.missing.length ? <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">Finish</span> : null}
+          </Link>
+          <Link role="menuitem" href="/dashboard/settings?tab=security" className={item} onClick={() => setOpen(false)}>
+            Password & security
+          </Link>
+          <Link role="menuitem" href="/dashboard/settings?tab=appearance" className={item} onClick={() => setOpen(false)}>
+            Appearance
+          </Link>
+          <Link role="menuitem" href="/dashboard/help" className={item} onClick={() => setOpen(false)}>
+            Help & guides
+          </Link>
+          <div className="mx-3 my-2 flex rounded-xl bg-ink/5 p-1" role="group" aria-label="Theme">
+            {(["light", "dark", "system"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  setThemeChoice(t);
+                  setTheme(t);
+                }}
+                aria-pressed={theme === t}
+                className={`flex-1 rounded-lg py-1.5 text-sm ${theme === t ? "bg-surface font-semibold shadow-sm" : "text-ink/70"}`}
+              >
+                {t === "system" ? "Device" : t === "light" ? "Light" : "Dark"}
+              </button>
+            ))}
+          </div>
+          <button role="menuitem" type="button" onClick={() => logout("/login")} className={`${item} text-red-700 dark:text-red-300`}>
+            Log out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "Finish your profile" until it's complete. "Not now" hides it until the next login. */
+function ProfileReminder() {
+  const account = useAccount();
+  const router = useRouter();
+  const path = usePathname();
+  const [hidden, setHidden] = useState(false);
+  if (!account?.remind || hidden || path.startsWith("/dashboard/settings")) return null;
+  const list = account.missing;
+  const what = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
+  return (
+    <div className="bg-amber-50 text-amber-950 dark:bg-amber-900/30 dark:text-amber-100">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm">
+        <p className="mr-auto">
+          <b>Finish your profile:</b> add your {what}. It helps us reach you and lets you reset your password by email.
+        </p>
+        <Link href="/dashboard/settings" className="rounded-lg bg-amber-900 px-3 py-1.5 font-semibold text-white dark:bg-amber-200 dark:text-amber-950">
+          Complete profile
+        </Link>
+        <button
+          type="button"
+          className="rounded-lg px-2 py-1.5 font-medium hover:bg-amber-900/10"
+          onClick={async () => {
+            setHidden(true);
+            await fetch("/api/org/account/prefs", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ profileLater: true }),
+            }).catch(() => null);
+            router.refresh();
+          }}
+        >
+          Not now
+        </button>
+      </div>
+    </div>
   );
 }
 

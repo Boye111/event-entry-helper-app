@@ -47,7 +47,57 @@ html {
 body {
   background: var(--page);
   color: var(--ink);
-  font-family: var(--font-sans);
+  /* The font variables live on <body> (app/layout.tsx), so name them here rather than via --font-sans */
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+/* Entrance animations: only when scripts run and motion is welcome; content is never hidden otherwise.
+   components/Reveal.tsx adds .is-in as each element scrolls into view. */
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-reveal] {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: calc(var(--d, 0) * 80ms);
+  }
+  .js [data-reveal].is-in {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .slow-drift {
+    animation: drift 24s ease-in-out infinite alternate;
+  }
+}
+@keyframes drift {
+  to {
+    transform: scale(1.06) translate(-1%, -1%);
+  }
+}
+
+/* Paper edges for the landing page stationery */
+.edge-scallop {
+  --s: 50px;
+  mask:
+    radial-gradient(var(--s) at 50% 0, #0000 98%, #000) 50% var(--s) / calc(2 * var(--s)) 100% repeat-x,
+    linear-gradient(#000 0 0) 0 calc(var(--s) * 2) / 100% 100% no-repeat;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* html5-qrcode injects its own UI; make the video fill the scanner box */

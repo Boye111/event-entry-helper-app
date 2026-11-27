@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { logActivity } from "@/lib/activity";
 import { requireRole } from "@/lib/auth";
 import { isInviteTokenShape } from "@/lib/invites";
 import { joinEventWithInvite } from "@/lib/organisers";
@@ -18,5 +19,6 @@ export async function POST(req: Request) {
       ? NextResponse.json({ error: "You already own this event." }, { status: 409 })
       : NextResponse.json({ error: "This invite link has already been used, expired or was cancelled." }, { status: 410 });
   }
+  await logActivity(auth.session, "joined the team", { event: { id: result.eventId, name: result.eventName } });
   return NextResponse.json({ eventId: result.eventId });
 }

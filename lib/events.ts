@@ -1,9 +1,10 @@
 import "server-only";
 import { sql } from "./db";
+import type { CardDesign } from "./cardDesign";
 import type { EventDetails, EventSummary } from "./types";
 
 const COLS = sql`e.id, e.organiser_id, e.public_id, e.name, e.type, e.hosts, e.event_date, e.venue, e.dress_code, e.note,
-  e.photo_version::text AS photo_version, e.created_at`;
+  e.photo_version::text AS photo_version, e.card_design, e.created_at`;
 
 export type EventInput = {
   name: string;
@@ -72,15 +73,17 @@ export async function deleteEvent(id: number): Promise<boolean> {
   return rows.length === 1;
 }
 
-/** Super admin: hand an event (with its guests and ushers) to another organiser. */
-export async function moveEvent(id: number, organiserId: number): Promise<boolean> {
+/** Super admin: hand an event (with its guests and ushers) to another organiser. Null = not found. */
+export async function moveEvent(id: number, organiserId: number): Promise<{ name: string; owner: string } | null> {
   return sql.begin(async (tx) => {
-    const rows = await tx`
-      UPDATE events SET organiser_id = ${organiserId}
-      WHERE id = ${id} AND EXISTS (SELECT 1 FROM organisers WHERE id = ${organiserId}) RETURNING id`;
+    const rows = await tx<{ name: string; owner: string }[]>`
+      UPDATE events e SET organiser_id = ${organiserId}
+      FROM organisers o
+      WHERE e.id = ${id} AND o.id = ${organiserId}
+      RETURNING e.name, o.username AS owner`;
     // The new owner no longer needs a helper place on their own event.
     if (rows.length) await tx`DELETE FROM event_helpers WHERE event_id = ${id} AND organiser_id = ${organiserId}`;
-    return rows.length === 1;
+    return rows[0] ?? null;
   });
 }
 
@@ -103,6 +106,11 @@ export async function saveEventPhoto(id: number, data: Buffer, type: string): Pr
     UPDATE events SET photo = ${data}, photo_type = ${type}, photo_version = ${version}
     WHERE id = ${id} RETURNING id`;
   return rows.length ? version : null;
+}
+
+export async function saveCardDesign(id: number, design: CardDesign): Promise<boolean> {
+  const rows = await sql`UPDATE events SET card_design = ${sql.json(design)} WHERE id = ${id} RETURNING id`;
+  return rows.length === 1;
 }
 
 export async function deleteEventPhoto(id: number): Promise<void> {

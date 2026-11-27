@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logActivity } from "@/lib/activity";
 import { requireRowOf } from "@/lib/auth";
 import { deleteGuest, updateGuest } from "@/lib/guests";
 import { firstError, guestSchema } from "@/lib/validation";
@@ -25,6 +26,8 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   const id = await parseId(ctx);
   const auth = await requireRowOf("guests", id);
   if (auth.error) return auth.error;
-  if (!(await deleteGuest(id!))) return NextResponse.json({ error: "Guest not found" }, { status: 404 });
+  const name = await deleteGuest(id!);
+  if (!name) return NextResponse.json({ error: "Guest not found" }, { status: 404 });
+  await logActivity(auth.session, "deleted a guest", { event: auth.event, detail: name });
   return NextResponse.json({ ok: true });
 }

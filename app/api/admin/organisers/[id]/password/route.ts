@@ -1,5 +1,6 @@
 import { customAlphabet } from "nanoid";
 import { NextResponse } from "next/server";
+import { logActivity } from "@/lib/activity";
 import { requireRole } from "@/lib/auth";
 import { CODE_ALPHABET } from "@/lib/codes";
 import { parseId, type IdCtx } from "@/lib/http";
@@ -20,5 +21,6 @@ export async function POST(_req: Request, ctx: IdCtx) {
   if (!org) return NextResponse.json({ error: "Organiser not found." }, { status: 404 });
   const password = tempPassword();
   await setOrganiserPassword(org.id, await hashPassword(password), true);
+  await logActivity(auth.session, "reset an account's password", { detail: org.username });
   return NextResponse.json({ username: org.username, password });
 }

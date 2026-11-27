@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logActivity } from "@/lib/activity";
 import { requireRowOf } from "@/lib/auth";
 import { resetUsher } from "@/lib/ushers";
 
@@ -8,6 +9,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const id = Number.isInteger(n) && n > 0 ? n : null;
   const auth = await requireRowOf("ushers", id);
   if (auth.error) return auth.error;
-  if (!(await resetUsher(id!))) return NextResponse.json({ error: "Usher not found" }, { status: 404 });
+  const name = await resetUsher(id!);
+  if (!name) return NextResponse.json({ error: "Usher not found" }, { status: 404 });
+  await logActivity(auth.session, "gave an usher a new link and PIN", { event: auth.event, detail: name });
   return NextResponse.json({ ok: true });
 }

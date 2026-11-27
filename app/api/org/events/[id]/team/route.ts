@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logActivity } from "@/lib/activity";
 import { z } from "zod";
 import { requireEvent } from "@/lib/auth";
 import { parseId, type IdCtx } from "@/lib/http";
@@ -32,5 +33,6 @@ export async function POST(req: Request, ctx: IdCtx) {
     createdBy: auth.session.organiserId ?? null,
     eventId: auth.event.id,
   });
+  await logActivity(auth.session, "created a helper invite link", { event: auth.event, detail: invite.label });
   return NextResponse.json({ invite }, { status: 201 });
 }

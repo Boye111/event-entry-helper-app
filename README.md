@@ -1,26 +1,31 @@
-# Event Entry: QR invitations & gate check-in
+# Ospiti: QR invitations & gate check-in
 
 Create an event (wedding, birthday, burial, conference…), add guests, and send each one a personal invite link with a
 QR code on WhatsApp or email. At the gate, ushers scan the QR with their phones. The **first** scan admits the guest;
 any later scan shows **ALREADY USED** with the time and the usher who scanned it. A QR from a different event shows
 **WRONG EVENT**.
 
-Works on phones, tablets and laptops, in light or dark mode (the toggle is in the top-right corner of every page; it
-follows the device setting until you pick one).
+Works on phones, tablets and laptops, in light or dark mode (toggle in the top bar, or Settings → Appearance; it
+follows the device setting until you pick one). Add `?theme=light` or `?theme=dark` to any address to force one for
+that page view (handy for screenshots).
 
 | Page | Who | What |
 |---|---|---|
-| `/` | Anyone | What the product does + organiser login |
-| `/login` | Organisers & helpers | Username + password |
+| `/` | Anyone | Landing page: what it does, live card preview, how it works, questions, sign up / log in |
+| `/login` | Organisers & helpers | Username **or email** + password, "Forgot password?" |
+| `/signup` | Anyone (while open sign-up is on) | Create an organiser account: full name, email, username, password |
 | `/signup/<link>` | Invited person | One-time invite link: choose username, email, password (or "Join as …" if already logged in) |
-| `/dashboard` | Organiser / helper | Your events (owned, and ones you help with). Delete an owned event from its card |
+| `/forgot-password`, `/reset-password/<link>` | Organisers & helpers | Email a one-time reset link (1 hour), then choose a new password |
+| `/dashboard` | Organiser / helper | Getting-started checklist, your events (owned, and ones you help with), events used of your limit |
 | `/dashboard/events/new` | Organiser | Create an event: kind, name, title on invite, date, venue, dress code, note |
 | `/dashboard/events/<id>` | Owner / helper | **Guests**: stats, add, Excel/CSV import, WhatsApp/email invite, QR/card download, undo, delete (one, selected or all), CSV export |
+| `/dashboard/events/<id>/card` | Owner / helper | **Invite card** design: colours, lettering, frame, wording, live preview + the real image |
 | `/dashboard/events/<id>/ushers` | Owner / helper | Ushers: personal link + PIN, turn off / reset, who admitted how many |
-| `/dashboard/events/<id>/team` | Owner (helpers can view) | Invite helpers with a one-time link, remove helpers |
+| `/dashboard/events/<id>/team` | Owner (helpers can view) | Invite helpers with a one-time link, remove helpers, the event's activity log |
 | `/dashboard/events/<id>/details` | Owner / helper | Edit the event, upload the photo; owner can delete the event |
-| `/dashboard/account` | Organiser / helper | Change password / email |
-| `/admin` | **Super admin** (`ADMIN_PASSWORD`) | Whole-app numbers, organiser invite links, all accounts, all events (open, move). Not linked anywhere |
+| `/dashboard/settings` | Organiser / helper | Profile, password & security, appearance, account & limits, help (`/dashboard/account` redirects here) |
+| `/dashboard/help` | Organiser / helper | Step-by-step guides for every task |
+| `/admin` | **Super admin** (`ADMIN_PASSWORD`) | Whole-app numbers, sign-up switch + limits, invite links, all accounts, all events, activity log. Not linked anywhere |
 | `/invite/<code>` | Guest | Personal invite + QR. Read-only, never checks anyone in |
 | `/scan/join/<link>` | Usher | Personal scanner link: enter PIN, then scan |
 | `/scan` | Usher (or organiser / helper via the **Scanner** tab) | Camera scanner + manual search, locked to one event |
@@ -37,8 +42,11 @@ npm run db:migrate          # create / update tables (safe to run again)
 npm run db:seed             # optional: a sample event with 5 fake guests
 npm run dev                 # http://localhost:3000
 npm run test:checkin        # with the server running: ~50 end-to-end checks (double-scan, 20-way race, ushers)
-npm run test:organisers     # ~85 checks: organisers can't see each other's data, helpers, super admin tools
-                            # (both log in as super admin with ADMIN_PASSWORD from .env and clean up after)
+npm run test:organisers     # ~96 checks: organisers can't see each other's data, helpers, super admin tools
+npm run test:accounts       # ~62 checks: open sign-up, login by email, profile, password change + reset,
+                            # limits, card design, activity log (also needs DATABASE_URL to plant a reset link)
+                            # (all log in as super admin with ADMIN_PASSWORD from .env and clean up after;
+                            #  restart the server between suites because of the login / sign-up rate limits)
 ```
 
 The phone camera only works on `https://` or `localhost`. To test the scanner on a real phone, deploy to Vercel
@@ -60,6 +68,8 @@ used automatically; nothing to set.
 | `SESSION_SECRET` | 64 random hex chars | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `SITE_URL` | `https://tundebisi.com` | Optional, **only for a custom domain**. Otherwise Vercel's address is used automatically. It goes inside every QR and link, so don't change it after sending invites |
 | `NEXT_PUBLIC_EVENT_TIMEZONE` | `Africa/Lagos` | Optional, default `Africa/Lagos` |
+| `RESEND_API_KEY` | `re_…` | Optional. Turns on "Forgot password" emails ([Resend](https://resend.com), free tier) |
+| `EMAIL_FROM` | `Ospiti <hello@yourdomain.com>` | Optional, with `RESEND_API_KEY`. Must be on a domain verified in Resend |
 
 You don't need `NEXT_PUBLIC_SITE_URL` any more (an old value still works, and a leftover `localhost` value is
 ignored on Vercel). Ushers don't use an env variable: each one gets a personal link + PIN from the **Ushers** tab.
@@ -75,7 +85,9 @@ ignored on Vercel). Ushers don't use an env variable: each one gets a personal l
    (PowerShell: `$env:DATABASE_URL="<url>"; npm run db:migrate`)
 4. Push this repo to GitHub → **Import** it in Vercel. Pick the final project name first, because that is the
    address in every invite (e.g. `tunde-bisi-wedding` → `https://tunde-bisi-wedding.vercel.app`).
-5. In Vercel → Settings → Environment Variables, add `DATABASE_URL`, `ADMIN_PASSWORD` and `SESSION_SECRET`.
+5. In Vercel → Settings → Environment Variables, add `DATABASE_URL`, `ADMIN_PASSWORD` and `SESSION_SECRET`
+   (and `RESEND_API_KEY` + `EMAIL_FROM` for password-reset emails; without them the live site tells people to ask
+   the app owner, who resets passwords by hand at `/admin`).
 6. Deploy. Open `/admin`, log in with `ADMIN_PASSWORD`, create an **invite link** for each organiser and send it
    on WhatsApp. They choose a username and password, then **New event** → add guests → **Ushers** → send each
    usher their link. Events made before accounts existed have no owner: **Move** them to an organiser in `/admin`.
@@ -128,20 +140,44 @@ ever sees **their own** events (another organiser's event is simply "not found")
 - **Super admin (the app owner)** logs in at `/admin` with `ADMIN_PASSWORD`, no username. It isn't linked from
   the site. From there:
   - **Overview:** organisers, helpers, events, guests, check-ins (and the last 7 days) across the whole app.
-  - **Invite links:** organisers can only sign up through one. Each link makes one account, expires after
-    1 / 7 / 30 days, and can be cancelled. Share it on WhatsApp or copy it.
+  - **Sign-up & limits:** switch open sign-up (the landing page's **Sign up**) on or off, and set the default
+    limits: events per organiser (5) and guests per event (1,000). **Limits…** on an account overrides them for
+    that person.
+  - **Invite links:** one-time sign-up links that work even while open sign-up is off. Each link makes one
+    account, expires after 1 / 7 / 30 days, and can be cancelled. Share it on WhatsApp or copy it.
   - **Organisers & helpers:** events owned, events helping on, last login. **Turn off** (logged out at once),
     **Make organiser / Make helper**, **Reset password** (temporary password shown once, to send them),
-    **Delete** (type DELETE; removes the events they own too).
+    **Delete** (type DELETE; removes the events they own too). Cards show full name, email and phone.
   - **All events:** open any event to check on it or help, **Move** it to another organiser, or **Delete** it.
     Old events with no owner can be cleared in one go with **Delete all events with no owner** (type DELETE).
-- **Organisers** sign up from the invite link, then log in any time from any device. **Account** changes password
-  or email; a new password logs out their other devices.
+  - **Activity:** the latest 150 actions across the app (sign-ups, deletions, undone check-ins, moves, resets,
+    limit changes). Each event's **Team** tab shows that event's own log.
+- **Organisers** sign up on `/signup` (or from an invite link), then log in any time with username or email.
+  **Settings** holds the profile (full name, email, phone, business name), password, appearance and limits.
+  Until the profile is complete a banner reminds them; **Not now** hides it until their next login. A new password
+  logs out their other devices. New accounts see a **getting-started checklist** that ticks itself off; every
+  screen has a short "How this works" panel and `/dashboard/help` has all the guides.
 - **Helpers** (co-planners): on an event's **Team** tab the owner makes a one-time helper link. The helper signs
   up (or, with an existing account, logs in and taps **Join**). Helpers can manage guests, ushers, details and the
   scanner for that event, but can't delete it or change the team. A helper account can't create its own events
   unless the super admin clicks **Make organiser**. The owner can **Remove** a helper at any time.
-- **Forgot password:** no self-service reset yet. Ask the super admin, who uses **Reset password**.
+- **Forgot password:** `/forgot-password` emails a one-time link (valid 60 minutes, max 3 per 15 minutes per
+  account) when Resend is set up; the answer is the same whether or not the account exists. Using the link logs
+  out every other device. Without Resend the super admin uses **Reset password**. One email per account.
+
+## Invite card design
+
+Each event has a card design (Invite card tab): 7 colour themes (or any accent colour), 4 letterings (Playfair,
+Cormorant, Great Vibes script, Montserrat), thin / double / no frame, the line above the title, the greeting
+("Dear …"), an optional line of your own, and whether to show the event photo. The same design drives the card
+image (`/api/card/<code>`), the WhatsApp preview (`/api/og/<code>`) and the invite page. The classic design keeps
+following the guest's light / dark setting; a custom design uses its own colours. Definitions: `lib/cardDesign.ts`;
+image: `lib/cardImage.tsx`; in-page preview: `components/InviteCardFace.tsx`.
+
+## Landing page photos
+
+`public/landing/*.jpg` are free photos from Pexels (credited in the footer, list in `lib/landingPhotos.ts`).
+Replace any of them with your own photo under the same file name.
 
 ## Event-day checklist
 
@@ -173,13 +209,12 @@ The product name is one constant: `APP_NAME` in `lib/site.ts`.
 ## Roadmap
 
 Done: events, per-event ushers with personal links, guest emails, Excel import, landing page, light/dark mode,
-invite-only organiser accounts, helpers per event, super admin console.
+organiser accounts (open sign-up or invite), helpers per event, super admin console, forgot password by email,
+profile + settings, activity log, limits per organiser, invite card design, getting-started guide and help.
 
 | Area | Now | Next |
 |---|---|---|
-| Passwords | Super admin resets them by hand | Forgot password by email (Resend) |
-| Accountability | — | Activity log: who deleted / undid / moved what |
-| Sign-up | Invite links only | Open sign-up and limits per organiser, if it becomes a paid product |
+| Email | Password reset only | Email invites in bulk, email verification at sign-up |
 | Event rules | Seats per guest | Check-in opening/closing times, +1s, re-entry allowed or not |
 | Invites | Organiser taps WhatsApp / Email per guest | Bulk email, WhatsApp Business API template, delivery status |
 | Money | Free | Plans by guest count (Paystack / Flutterwave) |

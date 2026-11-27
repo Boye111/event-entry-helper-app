@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logActivity } from "@/lib/activity";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createInvite, listInvites } from "@/lib/invites";
@@ -24,5 +25,6 @@ export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: firstError(parsed.error) }, { status: 400 });
   const invite = await createInvite({ ...parsed.data, createdBy: null, eventId: null });
+  await logActivity(auth.session, "created an organiser invite link", { detail: invite.label });
   return NextResponse.json({ invite }, { status: 201 });
 }

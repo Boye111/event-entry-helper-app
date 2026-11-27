@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { EventPhoto } from "@/components/EventPhoto";
+import { cardFaces } from "@/components/InviteCardFace";
 import { Ornament } from "@/components/Ornament";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { paletteOf, readDesign, withAlpha } from "@/lib/cardDesign";
 import { eventTitle, eventType } from "@/lib/eventTypes";
 import { formatEventDate, formatEventTime, plural } from "@/lib/format";
 import { loadInvite } from "@/lib/invite";
@@ -55,18 +57,52 @@ export default async function InvitePage({ params }: Props) {
   const date = formatEventDate(e.event_date);
   const time = formatEventTime(e.event_date);
   const title = eventTitle(e);
+  // A custom card design also styles this page (its colours and lettering, in light or dark as designed).
+  // The classic design keeps following the guest's own light / dark setting.
+  const d = readDesign(e.card_design);
+  const custom = JSON.stringify(e.card_design ?? {}) !== "{}";
+  const p = paletteOf(d);
+  const faces = cardFaces(d.font);
+  const pageStyle = custom
+    ? ({
+        background: `linear-gradient(180deg, ${p.bg[0]}, ${p.bg[1]})`,
+        color: p.ink,
+        colorScheme: p.dark ? "dark" : "light",
+        // Re-point the theme colours used below at the design's palette.
+        "--ink": p.ink,
+        "--sage": p.muted,
+        "--gold": p.accent,
+        "--surface": p.dark ? withAlpha("#ffffff", 0.06) : "#ffffff",
+      } as React.CSSProperties)
+    : undefined;
+  const titleStyle = custom ? { fontFamily: faces.title, fontSize: d.font === "script" ? "1.25em" : undefined } : undefined;
+  const bodyFont = custom ? { fontFamily: faces.body } : undefined;
 
   return (
-    <main className="relative min-h-dvh bg-gradient-to-b from-ivory to-blush/60 px-5 py-10 sm:py-14 lg:flex lg:items-center">
-      <ThemeToggle className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))]" />
+    <main
+      className={`relative min-h-dvh px-5 py-10 sm:py-14 lg:flex lg:items-center ${custom ? "" : "bg-gradient-to-b from-ivory to-blush/60"}`}
+      style={pageStyle}
+    >
+      {!custom && <ThemeToggle className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))]" />}
       <div className="mx-auto w-full max-w-md text-center lg:grid lg:max-w-5xl lg:grid-cols-2 lg:items-center lg:gap-14">
         <div>
           <EventPhoto publicId={e.public_id} version={e.photo_version} alt={title} className="mb-8 max-h-[26rem] lg:max-h-[30rem]" />
-          <p className="text-[11px] uppercase tracking-[0.3em] text-sage">{eventType(e.type).kicker}</p>
-          <h1 className="mt-3 font-serif text-4xl leading-tight sm:text-5xl">{title}</h1>
+          <p className="text-[11px] uppercase tracking-[0.3em] text-sage" style={bodyFont}>
+            {d.kicker || eventType(e.type).kicker}
+          </p>
+          <h1 className="mt-3 font-serif text-4xl leading-tight sm:text-5xl" style={titleStyle}>
+            {title}
+          </h1>
           <Ornament className="my-6" />
 
-          <p className="font-serif text-2xl italic">You&apos;re invited, {guest.name}</p>
+          <p className="font-serif text-2xl italic" style={bodyFont}>
+            {d.greeting ? `${d.greeting} ${guest.name}, you're invited` : `You're invited, ${guest.name}`}
+          </p>
+          {d.message && (
+            <p className="mt-3 italic opacity-80" style={bodyFont}>
+              {d.message}
+            </p>
+          )}
 
           <div className="mt-6 space-y-1 text-ink/80">
             {date && <p className="font-medium text-ink">{date}</p>}

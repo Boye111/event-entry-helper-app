@@ -97,9 +97,10 @@ export async function updateGuest(id: number, g: GuestInput): Promise<Guest | nu
   return rows[0] ?? null;
 }
 
-export async function deleteGuest(id: number): Promise<boolean> {
-  const rows = await sql`DELETE FROM guests WHERE id = ${id} RETURNING id`;
-  return rows.length === 1;
+/** Returns the deleted guest's name, or null if there was no such guest. */
+export async function deleteGuest(id: number): Promise<string | null> {
+  const rows = await sql<{ name: string }[]>`DELETE FROM guests WHERE id = ${id} RETURNING name`;
+  return rows[0]?.name ?? null;
 }
 
 /**

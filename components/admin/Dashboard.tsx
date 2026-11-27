@@ -6,6 +6,7 @@ import type { Guest, Stats } from "@/lib/types";
 import { AdminHeader, LocalUrlBanner, type Viewer } from "./AdminHeader";
 import { GuestForm } from "./GuestForm";
 import { GuestImport } from "./GuestImport";
+import { HowTo } from "./HowTo";
 import { GuestCard, GuestRow } from "./GuestRow";
 import { StatsBar } from "./StatsBar";
 import { card, errorBox, input, primaryBtn, secondaryBtn, smallBtn, warnBox } from "./styles";
@@ -146,6 +147,8 @@ export function Dashboard({
           <h1 className="font-serif text-2xl sm:text-3xl">{event.name}</h1>
           <p className="text-sm text-ink/60">Guests you add here are invited to this event only.</p>
         </div>
+
+        <HowTo id="guests" />
 
         {!event.hasPhoto && (
           <Link

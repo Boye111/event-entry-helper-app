@@ -7,6 +7,7 @@ import { useSiteUrl } from "@/components/SiteUrl";
 import { eventType } from "@/lib/eventTypes";
 import { formatCheckinTime, formatEventDate, plural } from "@/lib/format";
 import type { Invite } from "@/lib/invites";
+import type { AppConfig } from "@/lib/config";
 import type { AppStats, OrganiserSummary } from "@/lib/organisers";
 import { APP_NAME, joinSignup } from "@/lib/site";
 import { organiserInviteMessage, tempPasswordMessage, whatsappLink } from "@/lib/whatsapp";
@@ -24,6 +25,7 @@ type EventLite = {
 };
 
 type Props = {
+  config: AppConfig;
   stats: AppStats;
   invites: Invite[];
   organisers: OrganiserSummary[];
@@ -58,12 +60,13 @@ async function copy(text: string) {
 
 const sectionTitle = "font-serif text-2xl";
 
-export function SuperAdmin({ stats, invites, organisers, events }: Props) {
+export function SuperAdmin({ config, stats, invites, organisers, events }: Props) {
   return (
     <>
       <Overview stats={stats} />
+      <AppSettings config={config} />
       <Invites invites={invites} />
-      <Organisers organisers={organisers} />
+      <Organisers organisers={organisers} config={config} />
       <AllEvents events={events} organisers={organisers} />
     </>
   );
@@ -73,7 +76,7 @@ export function SuperAdmin({ stats, invites, organisers, events }: Props) {
 
 function Overview({ stats: s }: { stats: AppStats }) {
   const tiles: [string, string | number, string?][] = [
-    ["Organisers", s.organisers, `${s.helpers} helpers · ${s.active_accounts} accounts active`],
+    ["Organisers", s.organisers, `${s.helpers} helpers · ${s.active_accounts} active · ${s.signups_7d} new this week`],
     ["Events", s.events, `${s.upcoming_events} upcoming${s.unowned_events ? ` · ${s.unowned_events} without owner` : ""}`],
     ["Guests invited", s.guests, `${s.seats} people`],
     ["Checked in", s.arrived, `${s.arrived_7d} in the last 7 days`],
@@ -91,6 +94,82 @@ function Overview({ stats: s }: { stats: AppStats }) {
             {sub && <p className="text-xs text-ink/50">{sub}</p>}
           </div>
         ))}
+      </div>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ sign-up and limits
+
+function AppSettings({ config }: { config: AppConfig }) {
+  const act = useAction();
+  const [open, setOpen] = useState(config.open_signup);
+  const [maxEvents, setMaxEvents] = useState(String(config.max_events));
+  const [maxGuests, setMaxGuests] = useState(String(config.max_guests_per_event));
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save(next: { open_signup?: boolean } = {}) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await act("/api/admin/config", "PUT", {
+        open_signup: next.open_signup ?? open,
+        max_events: Number(maxEvents),
+        max_guests_per_event: Number(maxGuests),
+      });
+      setMsg({ ok: true, text: "Saved." });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section>
+      <h2 className={sectionTitle}>Sign-up &amp; limits</h2>
+      <div className={`${card} mt-3 space-y-4 p-4`}>
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1 h-5 w-5 accent-[var(--sage)]"
+            checked={open}
+            disabled={busy}
+            onChange={async (e) => {
+              setOpen(e.target.checked);
+              await save({ open_signup: e.target.checked });
+            }}
+          />
+          <span>
+            <span className="font-medium">Anyone can sign up from the home page</span>
+            <span className="block text-sm text-ink/60">
+              Off: the Sign up page says sign-ups are paused, and only your invite links work.
+            </span>
+          </span>
+        </label>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+          className="flex flex-wrap items-end gap-3"
+        >
+          <label className="text-sm font-medium">
+            Events per organiser
+            <input className={`${input} mt-1 w-32`} type="number" min={0} max={100000} value={maxEvents} onChange={(e) => setMaxEvents(e.target.value)} />
+          </label>
+          <label className="text-sm font-medium">
+            Guests per event
+            <input className={`${input} mt-1 w-32`} type="number" min={0} max={100000} value={maxGuests} onChange={(e) => setMaxGuests(e.target.value)} />
+          </label>
+          <button className={primaryBtn} disabled={busy}>
+            Save limits
+          </button>
+        </form>
+        <p className="text-sm text-ink/60">
+          Defaults for every account. Give one person more (or less) with <b>Limits</b> on their card below.
+        </p>
+        {msg && <p className={msg.ok ? "text-sm text-green-700 dark:text-green-300" : errorBox}>{msg.text}</p>}
       </div>
     </section>
   );
@@ -133,7 +212,7 @@ function Invites({ invites }: { invites: Invite[] }) {
     <section>
       <h2 className={sectionTitle}>Invite links</h2>
       <p className="mt-1 text-sm text-ink/60">
-        New organisers can only sign up with one of these. Each link creates one account, then stops working.
+        One-time links for new organisers (they work even while open sign-up is paused). Each creates one account, then stops working.
         (Organisers invite their own helpers from an event&apos;s Team tab.)
       </p>
       <form onSubmit={create} className={`${card} mt-3 flex flex-wrap items-end gap-3 p-4`}>
@@ -241,7 +320,7 @@ function InviteRow({ invite: i }: { invite: Invite }) {
 
 // ------------------------------------------------------------------ organisers
 
-function Organisers({ organisers }: { organisers: OrganiserSummary[] }) {
+function Organisers({ organisers, config }: { organisers: OrganiserSummary[]; config: AppConfig }) {
   return (
     <section>
       <h2 className={sectionTitle}>Organisers &amp; helpers</h2>
@@ -251,20 +330,23 @@ function Organisers({ organisers }: { organisers: OrganiserSummary[] }) {
       <ul className="mt-3 grid gap-3 md:grid-cols-2">
         {organisers.length === 0 && <li className="text-sm text-ink/50">No accounts yet. Create an invite link above.</li>}
         {organisers.map((o) => (
-          <OrganiserCard key={o.id} o={o} />
+          <OrganiserCard key={o.id} o={o} config={config} />
         ))}
       </ul>
     </section>
   );
 }
 
-function OrganiserCard({ o }: { o: OrganiserSummary }) {
+function OrganiserCard({ o, config }: { o: OrganiserSummary; config: AppConfig }) {
   const act = useAction();
   const base = useSiteUrl();
   const [error, setError] = useState<string | null>(null);
   const [temp, setTemp] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [typed, setTyped] = useState("");
+  const [editLimits, setEditLimits] = useState(false);
+  const [lim, setLim] = useState({ events: o.max_events?.toString() ?? "", guests: o.max_guests_per_event?.toString() ?? "" });
+  const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
   const run = (fn: () => Promise<unknown>) => async () => {
     setError(null);
@@ -280,13 +362,23 @@ function OrganiserCard({ o }: { o: OrganiserSummary }) {
   return (
     <li className={`${card} p-4 ${o.active ? "" : "opacity-70"}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <p className="mr-auto font-semibold">{o.username}</p>
+        <p className="mr-auto font-semibold">
+          {o.full_name || o.username}
+          {o.full_name && <span className="font-normal text-ink/50"> @{o.username}</span>}
+        </p>
         <span className={o.role === "helper" ? pillMuted : "rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold"}>
           {o.role === "helper" ? "Helper" : "Organiser"}
         </span>
         {!o.active && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">Turned off</span>}
       </div>
-      <p className="text-sm text-ink/60">{o.email ?? "No email"}</p>
+      <p className="text-sm text-ink/60">
+        {o.email ?? "No email"}
+        {o.phone ? ` · ${o.phone}` : ""}
+      </p>
+      <p className="mt-1 text-xs text-ink/50">
+        Limits: {o.max_events ?? config.max_events} events{o.max_events === null ? " (default)" : ""} ·{" "}
+        {o.max_guests_per_event ?? config.max_guests_per_event} guests per event{o.max_guests_per_event === null ? " (default)" : ""}
+      </p>
       <p className="mt-2 text-sm tabular-nums">
         {plural(o.events, "event")} owned{o.helping ? ` · helping on ${o.helping}` : ""} · {plural(o.guests, "guest")} ·{" "}
         {o.arrived} checked in
@@ -318,11 +410,37 @@ function OrganiserCard({ o }: { o: OrganiserSummary }) {
           <button className={smallBtn} onClick={resetPassword}>
             Reset password
           </button>
+          <button className={smallBtn} onClick={() => setEditLimits(!editLimits)}>
+            Limits…
+          </button>
           <button className={`${smallBtn} text-red-600`} onClick={() => setConfirmDelete(!confirmDelete)}>
             Delete…
           </button>
         </div>
 
+      {editLimits && (
+        <form
+          className="mt-3 flex flex-wrap items-end gap-2 rounded-lg bg-ink/5 p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              await act(`/api/admin/organisers/${o.id}`, "PATCH", { maxEvents: num(lim.events), maxGuestsPerEvent: num(lim.guests) });
+              setEditLimits(false);
+            })();
+          }}
+        >
+          <label className="text-xs font-medium">
+            Events
+            <input className={`${input} mt-1 w-24`} type="number" min={0} placeholder={String(config.max_events)} value={lim.events} onChange={(e) => setLim({ ...lim, events: e.target.value })} />
+          </label>
+          <label className="text-xs font-medium">
+            Guests per event
+            <input className={`${input} mt-1 w-28`} type="number" min={0} placeholder={String(config.max_guests_per_event)} value={lim.guests} onChange={(e) => setLim({ ...lim, guests: e.target.value })} />
+          </label>
+          <button className={smallBtn}>Save</button>
+          <p className="w-full text-xs text-ink/55">Leave empty to use the default.</p>
+        </form>
+      )}
       {temp && (
         <div className="mt-3 rounded-lg bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
           <p>

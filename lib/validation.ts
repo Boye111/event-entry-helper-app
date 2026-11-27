@@ -68,3 +68,19 @@ export const optionalEmailSchema = z
   .nullish()
   .transform((v) => (v ? v : null))
   .refine((v) => !v || z.email().safeParse(v).success, "That email address doesn't look right");
+
+export const requiredEmailSchema = z.string().trim().toLowerCase().max(200).pipe(z.email("Enter a valid email address"));
+
+export const fullNameSchema = z.string().trim().min(2, "Enter your full name").max(120, "Name is too long");
+
+export const phoneSchema = optText(30).refine(
+  (v) => !v || /^\+?[\d\s()-]{7,}$/.test(v),
+  "That phone number doesn't look right",
+);
+
+export const profileSchema = z.object({
+  full_name: optText(120),
+  email: optionalEmailSchema,
+  phone: phoneSchema,
+  business_name: optText(120),
+});

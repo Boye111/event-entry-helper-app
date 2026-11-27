@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logActivity } from "@/lib/activity";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { deleteUnownedEvents } from "@/lib/events";
@@ -12,5 +13,7 @@ export async function POST(req: Request) {
   if (!schema.safeParse(await req.json().catch(() => null)).success) {
     return NextResponse.json({ error: "Type DELETE to confirm." }, { status: 400 });
   }
-  return NextResponse.json({ deleted: await deleteUnownedEvents() });
+  const deleted = await deleteUnownedEvents();
+  if (deleted) await logActivity(auth.session, "deleted all events with no owner", { detail: `${deleted} events` });
+  return NextResponse.json({ deleted });
 }

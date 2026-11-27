@@ -10,7 +10,8 @@
     "db:migrate": "tsx db/migrate.ts",
     "db:seed": "tsx db/seed.ts",
     "test:checkin": "tsx scripts/test-checkin.ts",
-    "test:organisers": "tsx scripts/test-organisers.ts"
+    "test:organisers": "tsx scripts/test-organisers.ts",
+    "test:accounts": "tsx scripts/test-accounts.ts"
   },
   "dependencies": {
     "html5-qrcode": "^2.3.8",

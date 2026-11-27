@@ -1,5 +1,8 @@
 /** Product name shown in the UI and page titles. Change it here to rename the app everywhere. */
-export const APP_NAME = "Event Entry";
+export const APP_NAME = "Ospiti";
+
+/** One-line description used in page titles, emails and the landing page. */
+export const APP_TAGLINE = "Beautiful invitations. One-scan entry. Happy guests.";
 
 // Client-safe helpers. The site address itself is decided on the server (lib/siteUrl.ts) and handed
 // to client components through <SiteUrlProvider> / useSiteUrl().

@@ -30,25 +30,25 @@ export async function createUsher(eventId: number, input: { name: string; phone:
 }
 
 /** Turning an usher off bumps `version`, so turning them back on still requires a fresh login. */
-export async function setUsherActive(id: number, active: boolean): Promise<boolean> {
-  const rows = await sql`
+export async function setUsherActive(id: number, active: boolean): Promise<string | null> {
+  const rows = await sql<{ name: string }[]>`
     UPDATE ushers SET active = ${active}, version = version + CASE WHEN ${active} THEN 0 ELSE 1 END
-    WHERE id = ${id} RETURNING id`;
-  return rows.length === 1;
+    WHERE id = ${id} RETURNING name`;
+  return rows[0]?.name ?? null;
 }
 
 /** New link + new PIN; the old link stops working and the usher's phone is logged out. */
-export async function resetUsher(id: number): Promise<boolean> {
-  const rows = await sql`
+export async function resetUsher(id: number): Promise<string | null> {
+  const rows = await sql<{ name: string }[]>`
     UPDATE ushers SET token = ${newToken()}, pin = ${newPin()}, version = version + 1
-    WHERE id = ${id} RETURNING id`;
-  return rows.length === 1;
+    WHERE id = ${id} RETURNING name`;
+  return rows[0]?.name ?? null;
 }
 
-export async function deleteUsher(id: number): Promise<boolean> {
+export async function deleteUsher(id: number): Promise<string | null> {
   // Guests they admitted keep `checked_in_by` (the name); only the link to this row is cleared.
-  const rows = await sql`DELETE FROM ushers WHERE id = ${id} RETURNING id`;
-  return rows.length === 1;
+  const rows = await sql<{ name: string }[]>`DELETE FROM ushers WHERE id = ${id} RETURNING name`;
+  return rows[0]?.name ?? null;
 }
 
 export async function getUsherByToken(token: string) {

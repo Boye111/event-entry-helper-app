@@ -70,7 +70,7 @@ export function Team({ eventId, eventName, owner, helpers, invites, canManage }:
         {helpers.map((h) => (
           <div key={h.id} className="flex flex-wrap items-center gap-2 p-4">
             <div className="mr-auto min-w-0">
-              <p className="font-medium">{h.username}</p>
+              <p className="font-medium">{h.full_name || h.username}{h.full_name && <span className="font-normal text-ink/50"> @{h.username}</span>}</p>
               <p className="text-xs text-ink/50">
                 {h.email ?? "No email"} · added {formatCheckinTime(h.added_at)}
               </p>

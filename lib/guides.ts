@@ -1,0 +1,114 @@
+// Client-safe. Step-by-step guides: the Help page shows them all; each screen shows its own as a short tip.
+export type Guide = { id: string; title: string; summary: string; steps: string[]; tip?: string };
+
+export const GUIDES: Guide[] = [
+  {
+    id: "event",
+    title: "Create an event",
+    summary: "Each event has its own guests, ushers, card, helpers and scanner.",
+    steps: [
+      "On Your events, tap + New event.",
+      "Pick the kind of event (wedding, birthday, burial…). The wording on cards and forms follows it.",
+      "Add the title shown on the invite (e.g. the couple: Tunde & Bisi), the date and time, venue and dress code.",
+      "Add a couple photo or your flyer. It appears on the invite page, the card and the WhatsApp preview.",
+      "Tap Create. You land on the event's guest list. Everything can be changed later under Details.",
+    ],
+  },
+  {
+    id: "guests",
+    title: "Add your guests",
+    summary: "Type them in one by one, or upload an Excel or CSV list.",
+    steps: [
+      "Open the event's Guests tab.",
+      "To add one guest: tap Add guest, enter the name, phone (WhatsApp) and how many people the invite admits.",
+      "To import a list: tap Import Excel / CSV and choose your Excel (.xlsx) or CSV file. Columns: name, phone, email, seats, side/group, table.",
+      "Check the preview. Rows with problems are listed so you can fix the file and try again. Nothing is saved until you confirm.",
+      "Use Side (bride, groom, family…) and Table to help ushers seat people.",
+    ],
+    tip: "One invite can admit several people (seats). The usher's screen says how many wristbands to give.",
+  },
+  {
+    id: "card",
+    title: "Design the invite card",
+    summary: "Colours, lettering, frame and your own words. Every guest's card follows it.",
+    steps: [
+      "Open the event's Invite card tab.",
+      "Pick a colour theme, or your own accent colour to match your aso-ebi.",
+      "Pick the lettering for the names, and a frame.",
+      "Change the greeting (Dear…) and the small line above the title if you like, and add a short line of your own.",
+      "Watch the preview, tap See the real card to check the exact image, then Save.",
+    ],
+  },
+  {
+    id: "send",
+    title: "Send the invites",
+    summary: "Each guest gets their own link with their invitation and entry QR code.",
+    steps: [
+      "On the Guests tab, tap WhatsApp next to a guest. WhatsApp opens with their message and link ready; tap Send.",
+      "No WhatsApp? Use Email, or Copy link and send it any way you like.",
+      "Download a guest's card (image) if you'd rather send the picture itself.",
+      "Send one to yourself first and open it on your phone to see what guests see.",
+    ],
+    tip: "Each code works once. Ask guests not to forward their link: the second person will be stopped at the gate.",
+  },
+  {
+    id: "ushers",
+    title: "Ushers and the scanner",
+    summary: "Ushers scan guests in with their own phones. No app to install.",
+    steps: [
+      "Open the event's Ushers tab and add each usher's name and phone.",
+      "Send each usher their private scanner link and PIN (WhatsApp button). The link is only for them.",
+      "On the day they open the link, enter the PIN and allow the camera.",
+      "Green ADMIT: let them in and give the number of wristbands shown. Red ALREADY USED: don't admit; it shows when and by whom.",
+      "If a guest has no phone, ushers can search by name or phone and check them in by hand.",
+      "Lost phone or usher left? Turn them off or give them a new link: their old one stops at once.",
+    ],
+  },
+  {
+    id: "team",
+    title: "Helpers (your team)",
+    summary: "Let a planner, sibling or friend help run one event.",
+    steps: [
+      "Open the event's Team tab and create a helper invite link.",
+      "Send it to them. They create an account (or log in) and the event appears on their dashboard.",
+      "Helpers can manage guests, ushers, the card, details and the scanner. Only you can delete the event or change helpers.",
+      "Remove a helper any time from the Team tab.",
+    ],
+  },
+  {
+    id: "day",
+    title: "On the day",
+    summary: "A calm gate in four steps.",
+    steps: [
+      "The day before: do a rehearsal. Add two test guests, scan their cards from two phones, then undo the check-ins.",
+      "Make sure ushers have mobile data or a MiFi, charged phones and their PIN.",
+      "Download the guest list (CSV) as a backup in case the network is poor.",
+      "During the event, watch arrivals on the Guests tab: who is in, when, and which usher admitted them.",
+    ],
+  },
+  {
+    id: "after",
+    title: "After the event",
+    summary: "Keep a record, then tidy up.",
+    steps: [
+      "Download the guest list with arrival times (CSV) for your records.",
+      "Turn off your ushers' links.",
+      "Delete the event when you no longer need it. This deletes its guests and ushers too.",
+    ],
+  },
+  {
+    id: "account",
+    title: "Your account",
+    summary: "Profile, password, theme.",
+    steps: [
+      "Open the menu (your initials, top right) and choose Profile to add your name, email and phone.",
+      "Password & security changes your password and logs out your other devices.",
+      "Forgot your password? On the login page tap Forgot password and use the link we email you.",
+      "Appearance switches between light, dark or your device's setting.",
+    ],
+  },
+];
+
+export function guide(id: string): Guide {
+  return GUIDES.find((g) => g.id === id) ?? GUIDES[0];
+}

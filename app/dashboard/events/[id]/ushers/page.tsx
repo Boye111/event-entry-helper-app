@@ -1,4 +1,5 @@
 import { AdminHeader } from "@/components/admin/AdminHeader";
+import { HowTo } from "@/components/admin/HowTo";
 import { Ushers } from "@/components/admin/Ushers";
 import { pageEvent } from "@/lib/auth";
 
@@ -18,6 +19,7 @@ export default async function UshersPage({ params }: { params: Promise<{ id: str
             event. Turn an usher off or give them a new link at any time; their phone is logged out straight away.
           </p>
         </div>
+        <HowTo id="ushers" />
         <Ushers eventId={event.id} eventName={event.name} />
       </main>
     </div>

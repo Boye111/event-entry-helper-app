@@ -12,13 +12,54 @@ export type Organiser = {
   role: OrganiserRole;
   active: boolean;
   version: number;
+  full_name: string | null;
+  phone: string | null;
+  business_name: string | null;
+  guide_hidden_at: string | null;
+  profile_reminder_hidden_at: string | null;
+  last_login_at: string | null;
+  created_at: string;
 };
 
-const COLS = sql`id, username, email, password_hash, role, active, version`;
+const COLS = sql`id, username, email, password_hash, role, active, version, full_name, phone, business_name,
+  guide_hidden_at, profile_reminder_hidden_at, last_login_at, created_at`;
+
+/** Show the finish-your-profile banner? Until it's complete, once per login ("Not now" lasts until the next login). */
+export function remindProfile(o: Organiser): boolean {
+  if (missingProfile(o).length === 0) return false;
+  if (!o.profile_reminder_hidden_at) return true;
+  return !!o.last_login_at && new Date(o.last_login_at) > new Date(o.profile_reminder_hidden_at);
+}
+
+/** What the profile still needs before we stop reminding them (empty = complete). */
+export function missingProfile(o: Pick<Organiser, "full_name" | "email" | "phone">): string[] {
+  const missing: string[] = [];
+  if (!o.full_name?.trim()) missing.push("full name");
+  if (!o.email?.trim()) missing.push("email");
+  if (!o.phone?.trim()) missing.push("phone number");
+  return missing;
+}
+
+/** Name to greet people with: their full name if they gave one, else the username. */
+export function displayName(o: Pick<Organiser, "full_name" | "username">): string {
+  return o.full_name?.trim() || o.username;
+}
 
 export async function getOrganiserByUsername(username: string): Promise<Organiser | null> {
   const rows = await sql<Organiser[]>`SELECT ${COLS} FROM organisers WHERE username = ${username.trim().toLowerCase()}`;
   return rows[0] ?? null;
+}
+
+/** Accounts using this email (case-insensitive). Used for login-by-email and forgot password. */
+export async function getOrganisersByEmail(email: string): Promise<Organiser[]> {
+  return sql<Organiser[]>`SELECT ${COLS} FROM organisers WHERE lower(email) = ${email.trim().toLowerCase()} ORDER BY id`;
+}
+
+/** True when another account already uses this email. */
+export async function emailTaken(email: string, exceptId = 0): Promise<boolean> {
+  const rows = await sql`
+    SELECT 1 FROM organisers WHERE lower(email) = ${email.trim().toLowerCase()} AND id <> ${exceptId} LIMIT 1`;
+  return rows.length > 0;
 }
 
 export async function getOrganiser(id: number): Promise<Organiser | null> {
@@ -27,8 +68,8 @@ export async function getOrganiser(id: number): Promise<Organiser | null> {
   return rows[0] ?? null;
 }
 
-class InviteError extends Error {
-  constructor(public kind: "invite" | "username" | "owner") {
+class SignupError extends Error {
+  constructor(public kind: "invite" | "username" | "owner" | "email" | "closed") {
     super(kind);
   }
 }
@@ -41,32 +82,35 @@ async function claimInvite(tx: Tx, token: string) {
     UPDATE invites SET used_at = now()
     WHERE token = ${token} AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now()
     RETURNING id, event_id`;
-  if (!invite) throw new InviteError("invite");
+  if (!invite) throw new SignupError("invite");
   return invite;
 }
 
-export type SignupResult = { organiser: Organiser } | { error: "invite" | "username" };
+export type NewAccount = { username: string; email: string; fullName: string | null; passwordHash: string };
+export type SignupResult = { organiser: Organiser } | { error: "invite" | "username" | "email" | "closed" };
+
+async function insertAccount(tx: Tx, a: NewAccount, role: OrganiserRole, inviteId: number | null): Promise<Organiser> {
+  // One account per email: the email is how "forgot password" finds the account.
+  const dup = await tx`SELECT 1 FROM organisers WHERE lower(email) = ${a.email.toLowerCase()} LIMIT 1`;
+  if (dup.length) throw new SignupError("email");
+  const [org] = await tx<Organiser[]>`
+    INSERT INTO organisers (username, email, full_name, password_hash, role, invite_id)
+    VALUES (${a.username.toLowerCase()}, ${a.email.toLowerCase()}, ${a.fullName}, ${a.passwordHash}, ${role}, ${inviteId})
+    ON CONFLICT (username) DO NOTHING
+    RETURNING ${COLS}`;
+  if (!org) throw new SignupError("username");
+  return org;
+}
 
 /**
  * New account from an invite, in one transaction. A super admin invite makes an organiser; an event
- * invite makes a helper on that event. A taken username rolls back, so the invite stays usable.
+ * invite makes a helper on that event. A taken username or email rolls back, so the invite stays usable.
  */
-export async function signupWithInvite(
-  token: string,
-  username: string,
-  email: string,
-  passwordHash: string,
-): Promise<SignupResult> {
+export async function signupWithInvite(token: string, a: NewAccount): Promise<SignupResult> {
   try {
     return await sql.begin(async (tx) => {
       const invite = await claimInvite(tx, token);
-      const role: OrganiserRole = invite.event_id ? "helper" : "organiser";
-      const [org] = await tx<Organiser[]>`
-        INSERT INTO organisers (username, email, password_hash, role, invite_id)
-        VALUES (${username.toLowerCase()}, ${email}, ${passwordHash}, ${role}, ${invite.id})
-        ON CONFLICT (username) DO NOTHING
-        RETURNING ${COLS}`;
-      if (!org) throw new InviteError("username");
+      const org = await insertAccount(tx, a, invite.event_id ? "helper" : "organiser", invite.id);
       await tx`UPDATE invites SET used_by = ${org.id} WHERE id = ${invite.id}`;
       if (invite.event_id) {
         await tx`INSERT INTO event_helpers (event_id, organiser_id) VALUES (${invite.event_id}, ${org.id})`;
@@ -74,7 +118,21 @@ export async function signupWithInvite(
       return { organiser: org };
     });
   } catch (e) {
-    if (e instanceof InviteError && e.kind !== "owner") return { error: e.kind };
+    if (e instanceof SignupError && e.kind !== "owner") return { error: e.kind };
+    throw e;
+  }
+}
+
+/** Open sign-up from the landing page (only while the super admin has it switched on): a new organiser. */
+export async function signupOpen(a: NewAccount): Promise<SignupResult> {
+  try {
+    return await sql.begin(async (tx) => {
+      const [cfg] = await tx<{ open_signup: boolean }[]>`SELECT open_signup FROM app_config WHERE id = 1`;
+      if (!cfg?.open_signup) throw new SignupError("closed");
+      return { organiser: await insertAccount(tx, a, "organiser", null) };
+    });
+  } catch (e) {
+    if (e instanceof SignupError && e.kind !== "owner") return { error: e.kind };
     throw e;
   }
 }
@@ -83,21 +141,22 @@ export async function signupWithInvite(
 export async function joinEventWithInvite(
   token: string,
   organiserId: number,
-): Promise<{ eventId: number } | { error: "invite" | "owner" }> {
+): Promise<{ eventId: number; eventName: string } | { error: "invite" | "owner" }> {
   try {
     return await sql.begin(async (tx) => {
       const invite = await claimInvite(tx, token);
-      if (!invite.event_id) throw new InviteError("invite"); // organiser invites are for new accounts only
-      const [ev] = await tx<{ organiser_id: number | null }[]>`SELECT organiser_id FROM events WHERE id = ${invite.event_id}`;
-      if (ev?.organiser_id === organiserId) throw new InviteError("owner");
+      if (!invite.event_id) throw new SignupError("invite"); // organiser invites are for new accounts only
+      const [ev] = await tx<{ organiser_id: number | null; name: string }[]>`
+        SELECT organiser_id, name FROM events WHERE id = ${invite.event_id}`;
+      if (ev?.organiser_id === organiserId) throw new SignupError("owner");
       await tx`UPDATE invites SET used_by = ${organiserId} WHERE id = ${invite.id}`;
       await tx`
         INSERT INTO event_helpers (event_id, organiser_id) VALUES (${invite.event_id}, ${organiserId})
         ON CONFLICT DO NOTHING`;
-      return { eventId: invite.event_id };
+      return { eventId: invite.event_id, eventName: ev?.name ?? "" };
     });
   } catch (e) {
-    if (e instanceof InviteError && e.kind !== "username") return { error: e.kind };
+    if (e instanceof SignupError && (e.kind === "invite" || e.kind === "owner")) return { error: e.kind };
     throw e;
   }
 }
@@ -114,25 +173,48 @@ export async function setOrganiserPassword(id: number, passwordHash: string, log
     WHERE id = ${id}`;
 }
 
-export async function setOrganiserEmail(id: number, email: string | null) {
-  await sql`UPDATE organisers SET email = ${email} WHERE id = ${id}`;
+export type ProfileInput = {
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  business_name: string | null;
+};
+
+export async function updateProfile(id: number, p: ProfileInput) {
+  await sql`
+    UPDATE organisers SET full_name = ${p.full_name}, email = ${p.email}, phone = ${p.phone},
+      business_name = ${p.business_name}
+    WHERE id = ${id}`;
+}
+
+/** "Not now" on the profile banner: hidden until the next login. */
+export async function hideProfileReminder(id: number) {
+  await sql`UPDATE organisers SET profile_reminder_hidden_at = now() WHERE id = ${id}`;
+}
+
+/** Hide (true) or bring back (false) the getting-started checklist on /dashboard. */
+export async function setGuideHidden(id: number, hidden: boolean) {
+  await sql`UPDATE organisers SET guide_hidden_at = ${hidden ? new Date() : null} WHERE id = ${id}`;
 }
 
 // ---------------------------------------------------------------- helpers on an event
 
-export type Helper = { id: number; username: string; email: string | null; added_at: string };
+export type Helper = { id: number; username: string; full_name: string | null; email: string | null; added_at: string };
 
 export async function listHelpers(eventId: number): Promise<Helper[]> {
   return sql<Helper[]>`
-    SELECT o.id, o.username, o.email, h.added_at
+    SELECT o.id, o.username, o.full_name, o.email, h.added_at
     FROM event_helpers h JOIN organisers o ON o.id = h.organiser_id
     WHERE h.event_id = ${eventId} ORDER BY h.added_at`;
 }
 
-export async function removeHelper(eventId: number, organiserId: number): Promise<boolean> {
-  const rows = await sql`
-    DELETE FROM event_helpers WHERE event_id = ${eventId} AND organiser_id = ${organiserId} RETURNING event_id`;
-  return rows.length === 1;
+/** Returns the removed helper's username, or null if they weren't on this event. */
+export async function removeHelper(eventId: number, organiserId: number): Promise<string | null> {
+  const rows = await sql<{ username: string }[]>`
+    DELETE FROM event_helpers h USING organisers o
+    WHERE h.event_id = ${eventId} AND h.organiser_id = ${organiserId} AND o.id = h.organiser_id
+    RETURNING o.username`;
+  return rows[0]?.username ?? null;
 }
 
 // ---------------------------------------------------------------- super admin
@@ -140,12 +222,16 @@ export async function removeHelper(eventId: number, organiserId: number): Promis
 export type OrganiserSummary = {
   id: number;
   username: string;
+  full_name: string | null;
   email: string | null;
+  phone: string | null;
   role: OrganiserRole;
   active: boolean;
   created_at: string;
   last_login_at: string | null;
   invite_label: string | null;
+  max_events: number | null;
+  max_guests_per_event: number | null;
   events: number;
   helping: number;
   guests: number;
@@ -154,7 +240,8 @@ export type OrganiserSummary = {
 
 export async function listOrganisers(): Promise<OrganiserSummary[]> {
   return sql<OrganiserSummary[]>`
-    SELECT o.id, o.username, o.email, o.role, o.active, o.created_at, o.last_login_at, i.label AS invite_label,
+    SELECT o.id, o.username, o.full_name, o.email, o.phone, o.role, o.active, o.created_at, o.last_login_at,
+      i.label AS invite_label, o.max_events, o.max_guests_per_event,
       (SELECT count(*)::int FROM events e WHERE e.organiser_id = o.id) AS events,
       (SELECT count(*)::int FROM event_helpers h WHERE h.organiser_id = o.id) AS helping,
       (SELECT count(*)::int FROM guests g JOIN events e ON e.id = g.event_id WHERE e.organiser_id = o.id) AS guests,
@@ -175,6 +262,13 @@ export async function setOrganiserRole(id: number, role: OrganiserRole): Promise
   return rows.length === 1;
 }
 
+/** Super admin: per-account limits (null = use the app-wide default). */
+export async function setOrganiserLimits(id: number, maxEvents: number | null, maxGuests: number | null): Promise<boolean> {
+  const rows = await sql`
+    UPDATE organisers SET max_events = ${maxEvents}, max_guests_per_event = ${maxGuests} WHERE id = ${id} RETURNING id`;
+  return rows.length === 1;
+}
+
 /** Deletes the account with all events it OWNS (their guests and ushers too). Helper places just go. */
 export async function deleteOrganiser(id: number): Promise<boolean> {
   const rows = await sql`DELETE FROM organisers WHERE id = ${id} RETURNING id`;
@@ -185,6 +279,7 @@ export type AppStats = {
   organisers: number;
   helpers: number;
   active_accounts: number;
+  signups_7d: number;
   events: number;
   unowned_events: number;
   upcoming_events: number;
@@ -202,6 +297,7 @@ export async function appStats(): Promise<AppStats> {
       (SELECT count(*)::int FROM organisers WHERE role = 'organiser') AS organisers,
       (SELECT count(*)::int FROM organisers WHERE role = 'helper') AS helpers,
       (SELECT count(*)::int FROM organisers WHERE active) AS active_accounts,
+      (SELECT count(*)::int FROM organisers WHERE created_at >= now() - interval '7 days') AS signups_7d,
       (SELECT count(*)::int FROM events) AS events,
       (SELECT count(*)::int FROM events WHERE organiser_id IS NULL) AS unowned_events,
       (SELECT count(*)::int FROM events WHERE event_date >= now() - interval '1 day') AS upcoming_events,

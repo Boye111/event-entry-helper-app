@@ -1,13 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
-const field =
-  "mt-1 w-full rounded-xl border border-ink/15 bg-surface px-4 py-4 text-lg text-ink outline-none focus:border-sage focus:ring-2 focus:ring-sage/30";
+import { PasswordInput, authField } from "./PasswordInput";
 
 /**
- * mode "organiser" = username + password (organisers and helpers) → `next` or /dashboard
+ * mode "organiser" = username (or email) + password (organisers and helpers) → `next` or /dashboard
  * mode "super"     = ADMIN_PASSWORD only → /admin
  * mode "usher"     = PIN for the personal scanner link `token` → /scan
  */
@@ -43,12 +42,12 @@ export function LoginForm({ mode, token, next }: { mode: "organiser" | "super" |
 
   const usher = mode === "usher";
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-5">
       {mode === "organiser" && (
         <label className="block">
-          <span className="text-sm font-medium">Username</span>
+          <span className="text-[15px] font-medium">Username or email</span>
           <input
-            className={field}
+            className={authField}
             autoComplete="username"
             autoCapitalize="none"
             autoCorrect="off"
@@ -61,24 +60,37 @@ export function LoginForm({ mode, token, next }: { mode: "organiser" | "super" |
         </label>
       )}
       <label className="block">
-        <span className="text-sm font-medium">{usher ? "Your PIN" : "Password"}</span>
-        <input
-          className={field + (usher ? " text-center tracking-[0.5em]" : "")}
-          type="password"
-          inputMode={usher ? "numeric" : undefined}
-          autoComplete={usher ? "one-time-code" : "current-password"}
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-          required
-          autoFocus={mode !== "organiser"}
-        />
+        <span className="flex items-baseline justify-between text-[15px] font-medium">
+          {usher ? "Your PIN" : "Password"}
+          {mode === "organiser" && (
+            <Link href="/forgot-password" className="text-[15px] font-normal text-ink/70 underline-offset-4 hover:underline">
+              Forgot password?
+            </Link>
+          )}
+        </span>
+        {usher ? (
+          <input
+            className={`${authField} text-center tracking-[0.5em]`}
+            type="password"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+            required
+            autoFocus
+          />
+        ) : (
+          <PasswordInput value={secret} onChange={setSecret} autoComplete="current-password" autoFocus={mode !== "organiser"} />
+        )}
       </label>
       {error && (
-        <p className="rounded-lg bg-red-50 px-4 py-3 text-red-700 dark:bg-red-950/50 dark:text-red-300">{error}</p>
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-red-700 dark:bg-red-950/50 dark:text-red-300">
+          {error}
+        </p>
       )}
       <button
         disabled={busy}
-        className="w-full rounded-xl bg-ink py-4 text-lg font-semibold text-on-ink active:scale-[0.99] disabled:opacity-60"
+        className="w-full rounded-full bg-ink py-4 text-[17px] font-semibold text-on-ink transition hover:opacity-90 active:scale-[0.99] disabled:opacity-60"
       >
         {busy ? "Checking…" : usher ? "Start scanning" : "Log in"}
       </button>

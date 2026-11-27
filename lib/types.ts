@@ -27,6 +27,8 @@ export type EventDetails = {
   note: string | null;
   /** Changes on each upload; null = no photo. Used for cache-busting /api/photo/<public_id>?v= */
   photo_version: string | null;
+  /** Invite card look (stored JSON; read it with readDesign() from lib/cardDesign.ts). */
+  card_design: unknown;
   created_at: string;
 };
 

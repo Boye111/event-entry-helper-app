@@ -159,3 +159,62 @@ CREATE TABLE IF NOT EXISTS event_helpers (
 );
 CREATE INDEX IF NOT EXISTS event_helpers_organiser_idx ON event_helpers (organiser_id);
 ALTER TABLE event_helpers ENABLE ROW LEVEL SECURITY;
+
+-- ============================================================================================
+-- Profile, open sign-up, limits, password reset by email, activity log, invite card design
+-- ============================================================================================
+
+-- Profile: shown in the app and on the super admin page. "Complete" = full name + email + phone.
+ALTER TABLE organisers ADD COLUMN IF NOT EXISTS full_name     TEXT;
+ALTER TABLE organisers ADD COLUMN IF NOT EXISTS phone         TEXT;
+ALTER TABLE organisers ADD COLUMN IF NOT EXISTS business_name TEXT;
+-- Getting-started checklist on /dashboard; set when the organiser hides it.
+ALTER TABLE organisers ADD COLUMN IF NOT EXISTS guide_hidden_at TIMESTAMPTZ;
+-- "Remind me later" on the finish-your-profile banner: hidden until the next login.
+ALTER TABLE organisers ADD COLUMN IF NOT EXISTS profile_reminder_hidden_at TIMESTAMPTZ;
+-- Per-account limits; NULL = use the app-wide default in app_config.
+ALTER TABLE organisers ADD COLUMN IF NOT EXISTS max_events           INTEGER CHECK (max_events IS NULL OR max_events >= 0);
+ALTER TABLE organisers ADD COLUMN IF NOT EXISTS max_guests_per_event INTEGER CHECK (max_guests_per_event IS NULL OR max_guests_per_event >= 0);
+CREATE INDEX IF NOT EXISTS organisers_email_idx ON organisers (lower(email));
+
+-- App-wide settings the super admin changes at /admin (one row).
+CREATE TABLE IF NOT EXISTS app_config (
+  id                    INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  open_signup           BOOLEAN NOT NULL DEFAULT true,
+  max_events            INTEGER NOT NULL DEFAULT 5    CHECK (max_events >= 0),
+  max_guests_per_event  INTEGER NOT NULL DEFAULT 1000 CHECK (max_guests_per_event >= 0),
+  updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO app_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+ALTER TABLE app_config ENABLE ROW LEVEL SECURITY;
+
+-- Forgot password: one-time links sent by email. Only a SHA-256 of the token is stored.
+CREATE TABLE IF NOT EXISTS password_resets (
+  id            SERIAL PRIMARY KEY,
+  organiser_id  INTEGER NOT NULL REFERENCES organisers(id) ON DELETE CASCADE,
+  token_hash    TEXT UNIQUE NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at    TIMESTAMPTZ NOT NULL,
+  used_at       TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS password_resets_organiser_idx ON password_resets (organiser_id);
+ALTER TABLE password_resets ENABLE ROW LEVEL SECURITY;
+
+-- Activity log: who did what. Names are copied in so the log still reads well after deletes.
+CREATE TABLE IF NOT EXISTS activity_log (
+  id           BIGSERIAL PRIMARY KEY,
+  at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actor_kind   TEXT NOT NULL CHECK (actor_kind IN ('super', 'organiser', 'usher', 'system')),
+  actor_id     INTEGER,
+  actor_name   TEXT NOT NULL,
+  event_id     INTEGER REFERENCES events(id) ON DELETE SET NULL,
+  event_name   TEXT,
+  action       TEXT NOT NULL,
+  detail       TEXT
+);
+CREATE INDEX IF NOT EXISTS activity_log_at_idx    ON activity_log (at DESC);
+CREATE INDEX IF NOT EXISTS activity_log_event_idx ON activity_log (event_id, at DESC);
+ALTER TABLE activity_log ENABLE ROW LEVEL SECURITY;
+
+-- Invite card design per event (see lib/cardDesign.ts). Empty = the classic ivory card.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS card_design JSONB NOT NULL DEFAULT '{}'::jsonb;

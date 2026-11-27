@@ -49,6 +49,6 @@ export function tempPasswordMessage(opts: { appName: string; username: string; p
   return (
     `Your ${opts.appName} password has been reset.\n\n` +
     `Username: ${opts.username}\nTemporary password: ${opts.password}\n\n` +
-    `Log in at ${opts.loginUrl} and change it under Account.`
+    `Log in at ${opts.loginUrl} and change it under Settings > Password & security.`
   );
 }

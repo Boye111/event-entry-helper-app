@@ -1,10 +1,9 @@
 import Link from "next/link";
+import { AuthShell } from "@/components/AuthShell";
 import { JoinEventButton } from "@/components/JoinEventButton";
 import { SignupForm } from "@/components/SignupForm";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { getActiveSession } from "@/lib/auth";
 import { inviteInfo } from "@/lib/invites";
-import { APP_NAME } from "@/lib/site";
 
 export const metadata = { title: "Join", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -26,58 +25,69 @@ export default async function SignupPage({ params }: { params: Promise<{ token: 
   const session = await getActiveSession();
   const loggedIn = session?.role === "organiser" ? session.name : null;
 
-  return (
-    <main className="relative flex min-h-dvh items-center justify-center bg-ivory px-6 py-10">
-      <ThemeToggle className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))]" />
-      <div className="w-full max-w-sm">
-        <Link href="/" className="block text-center text-sm text-ink/50">
-          {APP_NAME}
-        </Link>
-        <h1 className="mb-6 mt-1 text-center font-serif text-3xl">{helper ? "Join the team" : "Create your account"}</h1>
+  if (invite?.status !== "open") {
+    return (
+      <AuthShell title={helper ? "Join the team" : "Create your account"}>
+        <div className="space-y-4">
+          <p className="rounded-xl bg-amber-100 px-4 py-3 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
+            {invite ? closed[invite.status] : "This invite link isn't valid."}
+          </p>
+          <p className="text-[17px] leading-relaxed">
+            Already have an account?{" "}
+            <Link href="/login" className="font-semibold underline underline-offset-4">
+              Log in
+            </Link>
+            . Otherwise ask for a new invite link, or{" "}
+            <Link href="/signup" className="font-semibold underline underline-offset-4">
+              create an account
+            </Link>
+            .
+          </p>
+        </div>
+      </AuthShell>
+    );
+  }
 
-        {invite?.status !== "open" ? (
-          <div className="space-y-4 text-center">
-            <p className="rounded-lg bg-amber-100 px-4 py-3 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
-              {invite ? closed[invite.status] : "This invite link isn't valid."}
-            </p>
-            <p className="text-sm text-ink/60">
-              Already have an account?{" "}
-              <Link href="/login" className="font-medium underline">
-                Log in
-              </Link>
-              . Otherwise ask for a new invite link.
-            </p>
-          </div>
-        ) : (
+  return (
+    <AuthShell
+      title={helper ? "Join the team" : "Create your account"}
+      intro={
+        helper ? (
           <>
-            <p className="mb-5 rounded-lg bg-ink/5 px-4 py-3 text-sm text-ink/70">
-              {helper ? (
-                <>
-                  {invite.invited_by ? <b>{invite.invited_by}</b> : "The organiser"} invited you to help run{" "}
-                  <b>{invite.event_name}</b>: guests, ushers and the gate scanner.
-                </>
-              ) : (
-                <>You&apos;ve been invited to run your events here. You&apos;ll log in with your username and password.</>
-              )}
-            </p>
-            {helper && loggedIn ? (
-              <JoinEventButton token={token} username={loggedIn} />
-            ) : (
-              <>
-                <SignupForm token={token} />
-                {helper && (
-                  <p className="mt-6 text-center text-sm text-ink/60">
-                    Already have an account?{" "}
-                    <Link href={`/login?next=/signup/${token}`} className="font-medium underline">
-                      Log in to join
-                    </Link>
-                  </p>
-                )}
-              </>
-            )}
+            {invite.invited_by ? <b>{invite.invited_by}</b> : "The organiser"} invited you to help run{" "}
+            <b>{invite.event_name}</b>: guests, ushers and the gate scanner.
           </>
-        )}
-      </div>
-    </main>
+        ) : (
+          "You've been invited to run your events here. You'll log in with your username or email and password."
+        )
+      }
+      steps={
+        helper
+          ? [
+              "Create your account (or log in if you already have one).",
+              `${invite.event_name} appears on your dashboard straight away.`,
+              "Add guests, send invites and look after the ushers with the organiser.",
+            ]
+          : [
+              "Finish your profile so we can reach you.",
+              "Create your first event and design its invite card.",
+              "Add guests, send invites and add your ushers.",
+            ]
+      }
+    >
+      {helper && loggedIn ? (
+        <JoinEventButton token={token} username={loggedIn} />
+      ) : (
+        <>
+          <SignupForm token={token} />
+          <p className="mt-6 text-center text-[15px] text-ink/75">
+            Already have an account?{" "}
+            <Link href={`/login?next=/signup/${token}`} className="font-semibold text-ink underline underline-offset-4">
+              {helper ? "Log in to join" : "Log in"}
+            </Link>
+          </p>
+        </>
+      )}
+    </AuthShell>
   );
 }
