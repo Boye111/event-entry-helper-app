@@ -81,7 +81,7 @@ export default function Home() {
           <div className="relative h-[62svh] overflow-hidden lg:h-auto">
             <Image
               src="/landing/couple-hero.jpg"
-              alt="A smiling bride in white lace beside her groom at their wedding reception"
+              alt="A bride in white lace resting her head on her groom's shoulder during their first dance"
               fill
               priority
               sizes="(min-width: 1024px) 50vw, 100vw"

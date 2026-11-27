@@ -13,7 +13,7 @@ export default async function OrganiserLogin({ searchParams }: { searchParams: P
       title="Welcome back"
       intro="Log in to manage your events, guests and ushers."
       photo="couple-hero.jpg"
-      photoAlt="A smiling bride in white lace beside her groom"
+      photoAlt="A bride resting her head on her groom's shoulder"
       photoPosition="50% 30%"
     >
       <LoginForm mode="organiser" next={next} />
