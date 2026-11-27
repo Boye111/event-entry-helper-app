@@ -13,6 +13,7 @@ export function AuthShell({
   children,
   photo = "couple-traditional.jpg",
   photoAlt = "A bride in purple gele smiling while the groom looks at her",
+  photoPosition = "50% 25%",
   steps,
 }: {
   title: string;
@@ -20,13 +21,15 @@ export function AuthShell({
   children: React.ReactNode;
   photo?: string;
   photoAlt?: string;
+  /** CSS object-position: which part of the photo stays in view in the short band on phones. */
+  photoPosition?: string;
   /** Short "what happens next" list shown under the form. */
   steps?: string[];
 }) {
   return (
     <div className="grid min-h-dvh bg-ivory lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div className="relative h-44 overflow-hidden sm:h-56 lg:sticky lg:top-0 lg:h-dvh">
-        <Image src={`/landing/${photo}`} alt={photoAlt} fill priority sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover object-[50%_25%]" />
+        <Image src={`/landing/${photo}`} alt={photoAlt} fill priority sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" style={{ objectPosition: photoPosition }} />
         <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-[#131110]/45 px-5 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-8">
           <Link href="/" aria-label="Back to the home page">
             <Logo textClass="text-white" markClass="h-7 w-7 text-white" ring="#e9cf9f" />

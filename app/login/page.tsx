@@ -12,8 +12,9 @@ export default async function OrganiserLogin({ searchParams }: { searchParams: P
     <AuthShell
       title="Welcome back"
       intro="Log in to manage your events, guests and ushers."
-      photo="couple-smiling.jpg"
-      photoAlt="A bride and groom smiling, cheek to cheek"
+      photo="couple-hero.jpg"
+      photoAlt="A smiling bride in white lace beside her groom"
+      photoPosition="50% 30%"
     >
       <LoginForm mode="organiser" next={next} />
       <p className="mt-6 text-center text-[15px] text-ink/75">

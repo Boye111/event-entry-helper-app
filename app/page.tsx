@@ -15,7 +15,7 @@ export const metadata = {
   title: { absolute: `${APP_NAME}: QR invitations & one-scan gate entry for weddings and events` },
   description:
     "Send every guest a personal invitation card with their own QR code on WhatsApp. Ushers scan it at the gate, and each code lets in one guest, once.",
-  openGraph: { images: [{ url: "/landing/couple-smiling.jpg", width: 1400, height: 1750 }] },
+  openGraph: { images: [{ url: "/landing/couple-hero.jpg", width: 1400, height: 1750 }] },
 };
 
 const pad = "px-5 sm:px-8";
@@ -80,12 +80,12 @@ export default function Home() {
         <section className="relative grid min-h-[100svh] lg:grid-cols-2" aria-labelledby="hero-title">
           <div className="relative h-[62svh] overflow-hidden lg:h-auto">
             <Image
-              src="/landing/couple-smiling.jpg"
-              alt="A bride and groom smiling, cheek to cheek, on their wedding day"
+              src="/landing/couple-hero.jpg"
+              alt="A smiling bride in white lace beside her groom at their wedding reception"
               fill
               priority
               sizes="(min-width: 1024px) 50vw, 100vw"
-              className="slow-drift object-cover object-[50%_28%]"
+              className="slow-drift object-cover object-[50%_38%]"
             />
           </div>
           <div className="relative flex items-center justify-center bg-blush px-5 pb-16 sm:px-8 lg:py-24">
