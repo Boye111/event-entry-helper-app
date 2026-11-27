@@ -157,6 +157,53 @@ async function main() {
   const dash = await (await get("/dashboard?welcome=1", A)).text();
   check("dashboard shows the welcome checklist", dash.includes("Welcome, Ada") && dash.includes("Design the invite card"));
 
+  // --- RSVP (never a check-in)
+  const list = (await (await get(`/api/org/events/${ev.id}/guests`, A)).json()).guests as {
+    id: number; code: string; seats: number; rsvp_status: string | null; rsvp_count: number | null; checked_in_at: string | null;
+  }[];
+  const two = list.find((g) => g.seats === 2)!;
+  const one = list.find((g) => g.seats === 1)!;
+  const rsvp = (code: string, body: object) => post(`/api/rsvp/${code}`, "", body);
+  check("RSVP: unknown code -> 404", (await rsvp("zzzzzzzzzzz", { status: "yes" })).status === 404);
+  check("RSVP: bad answer -> 400", (await rsvp(two.code, { status: "maybe" })).status === 400);
+  const r1 = await rsvp(two.code, { status: "yes", count: 9, note: "Can't wait!" });
+  const r1b = await r1.json().catch(() => ({}));
+  check("RSVP yes saved, count capped at the invite's seats", r1.status === 200 && r1b.rsvp?.count === 2, r1b);
+  check("RSVP no saved", (await rsvp(one.code, { status: "no" })).status === 200);
+  const after = (await (await get(`/api/org/events/${ev.id}/guests`, A)).json()).guests as typeof list;
+  const twoAfter = after.find((g) => g.id === two.id)!;
+  check("organiser sees the RSVP", twoAfter.rsvp_status === "yes" && after.find((g) => g.id === one.id)!.rsvp_status === "no");
+  check("RSVP did NOT check the guest in", twoAfter.checked_in_at === null);
+  const csv = await (await get(`/api/org/events/${ev.id}/export`, A)).text();
+  check("CSV export includes RSVP answers", csv.includes("rsvp") && csv.includes("coming") && csv.includes("Can't wait!"));
+  const invitePage = await (await get(`/invite/${two.code}`, "")).text();
+  check("invite page shows the saved answer", invitePage.includes("You said you") || invitePage.includes("coming"));
+  check("event: turn RSVP off", (await send("PATCH", `/api/org/events/${ev.id}`, A, { name: "ZZ limits", type: "wedding", hosts: "Ada & Charles", rsvp_enabled: false })).status === 200);
+  check("RSVP refused while turned off -> 409", (await rsvp(two.code, { status: "no" })).status === 409);
+  await send("PATCH", `/api/org/events/${ev.id}`, A, { name: "ZZ limits", type: "wedding", hosts: "Ada & Charles", rsvp_enabled: true });
+  check("organiser scans the guest in", (await (await post("/api/checkin", A, { code: two.code, eventId: ev.id })).json()).status === "admitted");
+  check("RSVP refused after check-in -> 409", (await rsvp(two.code, { status: "no" })).status === 409);
+
+  // --- email confirmation (link planted in the DB, as with the reset link)
+  const [cur] = await db<{ email: string }[]>`SELECT email FROM organisers WHERE id = ${orgA.id}`;
+  const vtoken = randomToken();
+  await db`INSERT INTO email_verifications (organiser_id, email, token_hash, expires_at)
+           VALUES (${orgA.id}, ${cur.email.toLowerCase()}, ${createHash("sha256").update(vtoken).digest("hex")}, now() + interval '1 day')`;
+  check("confirm page says confirmed", (await (await get(`/verify-email/${vtoken}`, "")).text()).includes("Email confirmed"));
+  const [v1] = await db<{ email_verified_at: Date | null }[]>`SELECT email_verified_at FROM organisers WHERE id = ${orgA.id}`;
+  check("email is marked confirmed", !!v1.email_verified_at);
+  check("confirm link works once", (await (await get(`/verify-email/${vtoken}`, "")).text()).includes("doesn"));
+  check("resend when already confirmed is harmless", (await post("/api/org/account/verify", A)).status === 200);
+  await send("PATCH", "/api/org/account", A, { full_name: "Ada Lovelace", email: `new-${emailA}`, phone: "0803 123 4567", business_name: null });
+  const [v2] = await db<{ email_verified_at: Date | null }[]>`SELECT email_verified_at FROM organisers WHERE id = ${orgA.id}`;
+  check("changing the email needs confirming again", v2.email_verified_at === null);
+
+  // --- tour + privacy
+  check("tour: mark seen", (await post("/api/org/account/prefs", A, { tourSeen: true })).status === 200);
+  const [t1] = await db<{ tour_seen_at: Date | null }[]>`SELECT tour_seen_at FROM organisers WHERE id = ${orgA.id}`;
+  check("tour seen is saved", !!t1.tour_seen_at);
+  check("privacy policy page opens", (await get("/privacy", "")).status === 200);
+
   // --- cleanup
   const [orgB] = await db<{ id: number }[]>`SELECT id FROM organisers WHERE username = ${userB}`;
   check("delete A", (await send("DELETE", `/api/admin/organisers/${orgA.id}`, SUPER)).status === 200);

@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useSiteUrl } from "@/components/SiteUrl";
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { initials, useAccount } from "./AccountContext";
+import { startTour, TourHost } from "./Tour";
 
 /** Who is looking: an account (organiser or helper) or the super admin. Changes the links in the bar. */
 export type Viewer = "organiser" | "super";
@@ -58,6 +59,7 @@ export function AdminHeader({ event, viewer = "organiser" }: { event?: { id: num
           <>
             <Link
               href="/dashboard/help"
+              data-tour="help"
               className="hidden h-10 items-center rounded-full px-3 text-sm text-ink/70 hover:bg-ink/5 sm:inline-flex"
             >
               Help
@@ -67,7 +69,7 @@ export function AdminHeader({ event, viewer = "organiser" }: { event?: { id: num
         )}
       </div>
       {event && (
-        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2 [scrollbar-width:none]" data-tour="event-tabs">
           <Link href={home} className="shrink-0 rounded-lg px-3 py-2 text-sm text-ink/60 hover:bg-ink/5">
             {viewer === "super" ? "← Super admin" : "← Events"}
           </Link>
@@ -75,6 +77,7 @@ export function AdminHeader({ event, viewer = "organiser" }: { event?: { id: num
             <Link
               key={href}
               href={href}
+              data-tour={`tab-${label.split(" ").pop()!.toLowerCase()}`}
               className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium ${path === href ? "bg-ink text-on-ink" : "hover:bg-ink/5"}`}
             >
               {label}
@@ -83,6 +86,12 @@ export function AdminHeader({ event, viewer = "organiser" }: { event?: { id: num
         </nav>
       )}
       {viewer === "organiser" && <ProfileReminder />}
+      {viewer === "organiser" && <VerifyEmailReminder />}
+      {viewer === "organiser" && (
+        <Suspense fallback={null}>
+          <TourHost />
+        </Suspense>
+      )}
       <WrongSiteUrlBanner />
     </header>
   );
@@ -118,6 +127,7 @@ function UserMenu() {
         aria-expanded={open}
         aria-haspopup="menu"
         className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1 hover:bg-ink/5 sm:pr-3"
+        data-tour="menu"
       >
         <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-ink text-sm font-semibold text-on-ink">
           {initials(name)}
@@ -151,6 +161,17 @@ function UserMenu() {
           <Link role="menuitem" href="/dashboard/help" className={item} onClick={() => setOpen(false)}>
             Help & guides
           </Link>
+          <button
+            role="menuitem"
+            type="button"
+            className={item}
+            onClick={() => {
+              setOpen(false);
+              startTour(/^\/dashboard\/events\/\d+$/.test(window.location.pathname) ? "event" : "home");
+            }}
+          >
+            Take the tour
+          </button>
           <div className="mx-3 my-2 flex rounded-xl bg-ink/5 p-1" role="group" aria-label="Theme">
             {(["light", "dark", "system"] as const).map((t) => (
               <button
@@ -172,6 +193,49 @@ function UserMenu() {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** "Confirm your email" until the link in the confirm email is used. Resend button included. */
+function VerifyEmailReminder() {
+  const account = useAccount();
+  const path = usePathname();
+  const [state, setState] = useState<"idle" | "sending" | "sent" | string>("idle");
+  // One banner at a time: the profile reminder goes first.
+  if (!account?.unverifiedEmail || (account.remind && !path.startsWith("/dashboard/settings"))) return null;
+  async function resend() {
+    setState("sending");
+    const res = await fetch("/api/org/account/verify", { method: "POST" }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    setState(res?.ok ? "sent" : data?.error || "Couldn't send. Check your internet.");
+  }
+  return (
+    <div className="bg-sky-50 text-sky-950 dark:bg-sky-900/30 dark:text-sky-100">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm">
+        <p className="mr-auto">
+          {state === "sent" ? (
+            <>
+              Sent. Check <b>{account.unverifiedEmail}</b> (and the spam folder) and tap the button in the email.
+            </>
+          ) : (
+            <>
+              <b>Confirm your email:</b> tap the link we sent to <b>{account.unverifiedEmail}</b>.
+            </>
+          )}
+        </p>
+        {state !== "sent" && (
+          <button
+            type="button"
+            onClick={resend}
+            disabled={state === "sending"}
+            className="rounded-lg bg-sky-900 px-3 py-1.5 font-semibold text-white disabled:opacity-60 dark:bg-sky-200 dark:text-sky-950"
+          >
+            {state === "sending" ? "Sending…" : "Resend email"}
+          </button>
+        )}
+        {state !== "idle" && state !== "sending" && state !== "sent" && <p className="w-full text-red-700 dark:text-red-300">{state}</p>}
+      </div>
     </div>
   );
 }

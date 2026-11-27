@@ -4,7 +4,7 @@ import type { CardDesign } from "./cardDesign";
 import type { EventDetails, EventSummary } from "./types";
 
 const COLS = sql`e.id, e.organiser_id, e.public_id, e.name, e.type, e.hosts, e.event_date, e.venue, e.dress_code, e.note,
-  e.photo_version::text AS photo_version, e.card_design, e.created_at`;
+  e.photo_version::text AS photo_version, e.card_design, e.rsvp_enabled, e.created_at`;
 
 export type EventInput = {
   name: string;
@@ -14,6 +14,7 @@ export type EventInput = {
   venue: string | null;
   dress_code: string | null;
   note: string | null;
+  rsvp_enabled: boolean;
 };
 
 export type EventRow = EventSummary & { owner: string | null; access: "owner" | "helper" | "super" };
@@ -52,8 +53,8 @@ export async function getEvent(id: number): Promise<EventDetails | null> {
 
 export async function createEvent(organiserId: number, e: EventInput): Promise<EventDetails> {
   const [row] = await sql<EventDetails[]>`
-    INSERT INTO events AS e (organiser_id, name, type, hosts, event_date, venue, dress_code, note)
-    VALUES (${organiserId}, ${e.name}, ${e.type}, ${e.hosts}, ${e.event_date}, ${e.venue}, ${e.dress_code}, ${e.note})
+    INSERT INTO events AS e (organiser_id, name, type, hosts, event_date, venue, dress_code, note, rsvp_enabled)
+    VALUES (${organiserId}, ${e.name}, ${e.type}, ${e.hosts}, ${e.event_date}, ${e.venue}, ${e.dress_code}, ${e.note}, ${e.rsvp_enabled})
     RETURNING ${COLS}`;
   return row;
 }
@@ -61,7 +62,7 @@ export async function createEvent(organiserId: number, e: EventInput): Promise<E
 export async function updateEvent(id: number, e: EventInput): Promise<EventDetails | null> {
   const rows = await sql<EventDetails[]>`
     UPDATE events AS e SET name = ${e.name}, type = ${e.type}, hosts = ${e.hosts}, event_date = ${e.event_date},
-      venue = ${e.venue}, dress_code = ${e.dress_code}, note = ${e.note}
+      venue = ${e.venue}, dress_code = ${e.dress_code}, note = ${e.note}, rsvp_enabled = ${e.rsvp_enabled}
     WHERE e.id = ${id}
     RETURNING ${COLS}`;
   return rows[0] ?? null;

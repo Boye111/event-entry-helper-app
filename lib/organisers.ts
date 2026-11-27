@@ -18,11 +18,13 @@ export type Organiser = {
   guide_hidden_at: string | null;
   profile_reminder_hidden_at: string | null;
   last_login_at: string | null;
+  email_verified_at: string | null;
+  tour_seen_at: string | null;
   created_at: string;
 };
 
 const COLS = sql`id, username, email, password_hash, role, active, version, full_name, phone, business_name,
-  guide_hidden_at, profile_reminder_hidden_at, last_login_at, created_at`;
+  guide_hidden_at, profile_reminder_hidden_at, last_login_at, email_verified_at, tour_seen_at, created_at`;
 
 /** Show the finish-your-profile banner? Until it's complete, once per login ("Not now" lasts until the next login). */
 export function remindProfile(o: Organiser): boolean {
@@ -180,11 +182,22 @@ export type ProfileInput = {
   business_name: string | null;
 };
 
-export async function updateProfile(id: number, p: ProfileInput) {
-  await sql`
-    UPDATE organisers SET full_name = ${p.full_name}, email = ${p.email}, phone = ${p.phone},
-      business_name = ${p.business_name}
-    WHERE id = ${id}`;
+/** Saves the profile. A new email address needs confirming again; returns true when the email changed. */
+export async function updateProfile(id: number, p: ProfileInput): Promise<boolean> {
+  const [r] = await sql<{ changed: boolean }[]>`
+    UPDATE organisers o SET full_name = ${p.full_name}, email = ${p.email}, phone = ${p.phone},
+      business_name = ${p.business_name},
+      email_verified_at = CASE WHEN lower(coalesce(${p.email}, '')) = lower(coalesce(old.email, ''))
+                               THEN o.email_verified_at ELSE NULL END
+    FROM organisers old
+    WHERE o.id = ${id} AND old.id = o.id
+    RETURNING lower(coalesce(${p.email}, '')) <> lower(coalesce(old.email, '')) AS changed`;
+  return !!r?.changed;
+}
+
+/** Welcome tour finished or skipped (true), or "show it again" (false). */
+export async function setTourSeen(id: number, seen: boolean) {
+  await sql`UPDATE organisers SET tour_seen_at = ${seen ? new Date() : null} WHERE id = ${id}`;
 }
 
 /** "Not now" on the profile banner: hidden until the next login. */
@@ -232,6 +245,7 @@ export type OrganiserSummary = {
   invite_label: string | null;
   max_events: number | null;
   max_guests_per_event: number | null;
+  email_verified_at: string | null;
   events: number;
   helping: number;
   guests: number;
@@ -241,7 +255,7 @@ export type OrganiserSummary = {
 export async function listOrganisers(): Promise<OrganiserSummary[]> {
   return sql<OrganiserSummary[]>`
     SELECT o.id, o.username, o.full_name, o.email, o.phone, o.role, o.active, o.created_at, o.last_login_at,
-      i.label AS invite_label, o.max_events, o.max_guests_per_event,
+      i.label AS invite_label, o.max_events, o.max_guests_per_event, o.email_verified_at,
       (SELECT count(*)::int FROM events e WHERE e.organiser_id = o.id) AS events,
       (SELECT count(*)::int FROM event_helpers h WHERE h.organiser_id = o.id) AS helping,
       (SELECT count(*)::int FROM guests g JOIN events e ON e.id = g.event_id WHERE e.organiser_id = o.id) AS guests,

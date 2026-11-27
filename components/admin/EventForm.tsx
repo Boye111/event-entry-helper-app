@@ -21,6 +21,7 @@ export function EventForm({ event }: { event?: EventDetails }) {
     dress_code: event?.dress_code ?? "",
     note: event?.note ?? "",
   });
+  const [rsvp, setRsvp] = useState(event?.rsvp_enabled ?? true);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -38,7 +39,7 @@ export function EventForm({ event }: { event?: EventDetails }) {
     const res = await fetch(event ? `/api/org/events/${event.id}` : "/api/org/events", {
       method: event ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, event_date: fromEventInput(form.event_date) }),
+      body: JSON.stringify({ ...form, event_date: fromEventInput(form.event_date), rsvp_enabled: rsvp }),
     }).catch(() => null);
     const data = await res?.json().catch(() => null);
     if (res?.status === 401) return void (window.location.href = "/login");
@@ -128,6 +129,21 @@ export function EventForm({ event }: { event?: EventDetails }) {
       <label className={`${label} sm:col-span-2`}>
         Note for guests
         <textarea className={`${input} mt-1`} rows={3} value={form.note} onChange={set("note")} maxLength={1000} />
+      </label>
+      <label className="flex items-start gap-3 text-sm sm:col-span-2">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-5 w-5 accent-[var(--sage)]"
+          checked={rsvp}
+          onChange={(e) => {
+            setStatus(null);
+            setRsvp(e.target.checked);
+          }}
+        />
+        <span>
+          <span className="font-medium">Ask guests to RSVP</span>
+          <span className="block text-ink/60">Guests can answer Coming / Not coming (and how many) on their invite page.</span>
+        </span>
       </label>
       {!event && (
         <label className={`${label} sm:col-span-2`}>

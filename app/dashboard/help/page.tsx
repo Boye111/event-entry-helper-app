@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AdminHeader } from "@/components/admin/AdminHeader";
+import { TakeTourButton } from "@/components/admin/SettingsForms";
 import { card } from "@/components/admin/styles";
 import { pageOrganiser } from "@/lib/auth";
 import { GUIDES } from "@/lib/guides";
@@ -16,6 +17,9 @@ export default async function HelpPage() {
       <main className="mx-auto max-w-6xl px-4 py-6 lg:py-10">
         <h1 className="font-serif text-3xl">Help & guides</h1>
         <p className="mt-1 text-ink/65">Step by step, from your first event to the last guest through the gate.</p>
+        <div className="mt-4">
+          <TakeTourButton />
+        </div>
         <div className="mt-8 grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
           <nav aria-label="Guides" className="lg:sticky lg:top-24 lg:self-start">
             <ul className="flex flex-wrap gap-1 lg:flex-col">

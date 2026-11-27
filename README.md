@@ -16,6 +16,8 @@ that page view (handy for screenshots).
 | `/signup` | Anyone (while open sign-up is on) | Create an organiser account: full name, email, username, password |
 | `/signup/<link>` | Invited person | One-time invite link: choose username, email, password (or "Join as …" if already logged in) |
 | `/forgot-password`, `/reset-password/<link>` | Organisers & helpers | Email a one-time reset link (1 hour), then choose a new password |
+| `/verify-email/<link>` | Organisers & helpers | Confirms the account's email (link sent at sign-up and when the email changes) |
+| `/privacy` | Anyone | Privacy policy (NDPA 2023) |
 | `/dashboard` | Organiser / helper | Getting-started checklist, your events (owned, and ones you help with), events used of your limit |
 | `/dashboard/events/new` | Organiser | Create an event: kind, name, title on invite, date, venue, dress code, note |
 | `/dashboard/events/<id>` | Owner / helper | **Guests**: stats, add, Excel/CSV import, WhatsApp/email invite, QR/card download, undo, delete (one, selected or all), CSV export |
@@ -26,7 +28,7 @@ that page view (handy for screenshots).
 | `/dashboard/settings` | Organiser / helper | Profile, password & security, appearance, account & limits, help (`/dashboard/account` redirects here) |
 | `/dashboard/help` | Organiser / helper | Step-by-step guides for every task |
 | `/admin` | **Super admin** (`ADMIN_PASSWORD`) | Whole-app numbers, sign-up switch + limits, invite links, all accounts, all events, activity log. Not linked anywhere |
-| `/invite/<code>` | Guest | Personal invite + QR. Read-only, never checks anyone in |
+| `/invite/<code>` | Guest | Personal invite + QR + RSVP (Coming / Not coming, how many, a message). Never checks anyone in |
 | `/scan/join/<link>` | Usher | Personal scanner link: enter PIN, then scan |
 | `/scan` | Usher (or organiser / helper via the **Scanner** tab) | Camera scanner + manual search, locked to one event |
 
@@ -43,8 +45,9 @@ npm run db:seed             # optional: a sample event with 5 fake guests
 npm run dev                 # http://localhost:3000
 npm run test:checkin        # with the server running: ~50 end-to-end checks (double-scan, 20-way race, ushers)
 npm run test:organisers     # ~96 checks: organisers can't see each other's data, helpers, super admin tools
-npm run test:accounts       # ~62 checks: open sign-up, login by email, profile, password change + reset,
-                            # limits, card design, activity log (also needs DATABASE_URL to plant a reset link)
+npm run test:accounts       # ~82 checks: open sign-up, login by email, profile, password change + reset,
+                            # limits, card design, activity log, RSVP, email confirmation, tour, privacy
+                            # (also needs DATABASE_URL to plant reset / confirm links)
                             # (all log in as super admin with ADMIN_PASSWORD from .env and clean up after;
                             #  restart the server between suites because of the login / sign-up rate limits)
 ```
@@ -68,8 +71,10 @@ used automatically; nothing to set.
 | `SESSION_SECRET` | 64 random hex chars | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `SITE_URL` | `https://tundebisi.com` | Optional, **only for a custom domain**. Otherwise Vercel's address is used automatically. It goes inside every QR and link, so don't change it after sending invites |
 | `NEXT_PUBLIC_EVENT_TIMEZONE` | `Africa/Lagos` | Optional, default `Africa/Lagos` |
-| `RESEND_API_KEY` | `re_…` | Optional. Turns on "Forgot password" emails ([Resend](https://resend.com), free tier) |
-| `EMAIL_FROM` | `Ospiti <hello@yourdomain.com>` | Optional, with `RESEND_API_KEY`. Must be on a domain verified in Resend |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | `you@gmail.com`, `abcd efgh ijkl mnop` | Optional. Account emails (reset, confirm email) from your Gmail. See "Email" below |
+| `RESEND_API_KEY` | `re_…` | Optional alternative to Gmail. Needs a domain you own, verified in Resend (`*.vercel.app` can't be verified) |
+| `EMAIL_FROM` | `Ospiti <hello@yourdomain.com>` | Required with Resend; optional with Gmail |
+| `CONTACT_EMAIL` | `you@gmail.com` | Optional. Shown on the privacy policy (defaults to `GMAIL_USER`) |
 
 You don't need `NEXT_PUBLIC_SITE_URL` any more (an old value still works, and a leftover `localhost` value is
 ignored on Vercel). Ushers don't use an env variable: each one gets a personal link + PIN from the **Ushers** tab.
@@ -165,6 +170,39 @@ ever sees **their own** events (another organiser's event is simply "not found")
   account) when Resend is set up; the answer is the same whether or not the account exists. Using the link logs
   out every other device. Without Resend the super admin uses **Reset password**. One email per account.
 
+## Email (password reset and confirming emails)
+
+Account emails go through Gmail or Resend, whichever is set up (Gmail first). With neither, the live site tells
+people to ask the app owner (who resets passwords at `/admin`), and doesn't ask anyone to confirm their email; on
+your computer the emails are printed in the terminal instead.
+
+**Gmail (no domain needed):**
+1. On the Google account you'll send from, turn on 2-Step Verification (myaccount.google.com → Security).
+2. Security → 2-Step Verification → **App passwords** → create one called "Ospiti". Copy the 16 letters.
+3. In Vercel → Settings → Environment Variables add `GMAIL_USER` (the address) and `GMAIL_APP_PASSWORD` (the 16
+   letters), then redeploy. Emails then come from "Ospiti <that address>". Gmail allows about 500 a day.
+
+**Resend** needs a domain you own (e.g. `ospiti.com.ng`), verified with DNS records in Resend. A `*.vercel.app`
+address can't be verified, because only Vercel controls its DNS.
+
+**Confirming emails:** a confirm link (48 hours, one use) is sent at sign-up and whenever someone changes their
+email. Until it's used, a blue banner offers **Resend email**; Settings → Profile shows the status, and `/admin`
+marks unconfirmed emails. Unconfirmed accounts keep working.
+
+## RSVP
+
+Each invite page asks **Will you be there?** (Yes / Sorry, I can't, how many of the invite's seats, and a short
+message). Answers can be changed until the guest is checked in. The organiser sees **RSVP: Coming N (people) · Not
+coming · No reply** above the guest list (tap one to filter), an RSVP pill on each guest, and the answers in the CSV
+export. Turn RSVP off per event under **Details** ("Ask guests to RSVP"). Answering never checks anyone in.
+
+## Welcome tour and help
+
+The first time an account opens **Your events**, a short spotlight tour shows the menu, getting-started steps, New
+event, the events list and Help. The first time an event is opened on a device, a second tour shows its tabs,
+adding guests, RSVPs, sending invites, the card, ushers and the scanner. Take either again from the menu (**Take the
+tour**), Settings → Help & guides, or the Help page.
+
 ## Invite card design
 
 Each event has a card design (Invite card tab): 7 colour themes (or any accent colour), 4 letterings (Playfair,
@@ -214,7 +252,7 @@ profile + settings, activity log, limits per organiser, invite card design, gett
 
 | Area | Now | Next |
 |---|---|---|
-| Email | Password reset only | Email invites in bulk, email verification at sign-up |
+| Email | Password reset + confirm email (Gmail or Resend) | Email invites in bulk; own domain for Resend |
 | Event rules | Seats per guest | Check-in opening/closing times, +1s, re-entry allowed or not |
 | Invites | Organiser taps WhatsApp / Email per guest | Bulk email, WhatsApp Business API template, delivery status |
 | Money | Free | Plans by guest count (Paystack / Flutterwave) |

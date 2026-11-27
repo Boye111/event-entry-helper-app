@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { emailTaken, updateProfile } from "@/lib/organisers";
+import { sendVerification } from "@/lib/emailVerify";
+import { emailTaken, getOrganiser, updateProfile } from "@/lib/organisers";
 import { firstError, profileSchema } from "@/lib/validation";
 
 /** Update the logged-in account's profile: full name, email, phone, business name. */
@@ -13,6 +14,10 @@ export async function PATCH(req: Request) {
   if (parsed.data.email && (await emailTaken(parsed.data.email, id))) {
     return NextResponse.json({ error: "Another account already uses this email." }, { status: 409 });
   }
-  await updateProfile(id, parsed.data);
-  return NextResponse.json({ ok: true });
+  const changed = await updateProfile(id, parsed.data);
+  if (changed && parsed.data.email) {
+    const o = await getOrganiser(id);
+    if (o) await sendVerification(o);
+  }
+  return NextResponse.json({ ok: true, emailChanged: changed });
 }

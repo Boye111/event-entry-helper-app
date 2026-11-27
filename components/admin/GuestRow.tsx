@@ -17,6 +17,8 @@ type Props = {
   selectable?: boolean;
   selected?: boolean;
   onToggle?: () => void;
+  /** First row: its buttons are a stop on the event tour. */
+  tourFirst?: boolean;
 };
 
 function Pick({ guest, selected, onToggle }: Props) {
@@ -36,17 +38,42 @@ function details(g: Guest) {
 }
 
 function Status({ g }: { g: Guest }) {
-  return g.checked_in_at ? (
-    <div>
-      <span className={pillOk}>Arrived {formatCheckinTime(g.checked_in_at)}</span>
-      <p className="mt-1 text-xs text-ink/50">{g.checked_in_by}</p>
+  return (
+    <div className="space-y-1">
+      {g.checked_in_at ? (
+        <div>
+          <span className={pillOk}>Arrived {formatCheckinTime(g.checked_in_at)}</span>
+          <p className="mt-1 text-xs text-ink/50">{g.checked_in_by}</p>
+        </div>
+      ) : (
+        <span className={pillMuted}>Not arrived</span>
+      )}
+      <Rsvp g={g} />
     </div>
-  ) : (
-    <span className={pillMuted}>Not arrived</span>
   );
 }
 
-function Actions({ guest: g, eventTitle, onEdit, onChanged }: Omit<Props, "selectable" | "selected" | "onToggle">) {
+/** The guest's RSVP answer, with their message if they left one. */
+function Rsvp({ g }: { g: Guest }) {
+  if (!g.rsvp_status) return null;
+  return (
+    <div>
+      <span
+        className={
+          g.rsvp_status === "yes"
+            ? "rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-900 dark:bg-sky-900/40 dark:text-sky-200"
+            : "rounded-full bg-ink/10 px-2 py-0.5 text-xs font-semibold text-ink/70"
+        }
+        title={g.rsvp_at ? `Answered ${formatCheckinTime(g.rsvp_at)}` : undefined}
+      >
+        {g.rsvp_status === "yes" ? `RSVP: coming${g.rsvp_count && g.seats > 1 ? ` (${g.rsvp_count})` : ""}` : "RSVP: not coming"}
+      </span>
+      {g.rsvp_note && <p className="mt-1 max-w-[16rem] text-xs italic text-ink/60">“{g.rsvp_note}”</p>}
+    </div>
+  );
+}
+
+function Actions({ guest: g, eventTitle, onEdit, onChanged, tourFirst }: Omit<Props, "selectable" | "selected" | "onToggle">) {
   const [copied, setCopied] = useState(false);
   const link = joinInvite(useSiteUrl(), g.code);
   const message = inviteMessage({ name: g.name, event: eventTitle, link, seats: g.seats });
@@ -76,7 +103,7 @@ function Actions({ guest: g, eventTitle, onEdit, onChanged }: Omit<Props, "selec
   }
 
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1.5" data-tour={tourFirst ? "guest-actions" : undefined}>
       <a className={`${smallBtn} ${waBtn}`} href={whatsappLink(g.phone, message)} target="_blank" rel="noreferrer">
         WhatsApp
       </a>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminHeader } from "@/components/admin/AdminHeader";
-import { AppearancePicker, PasswordForm, ProfileForm, ShowGuideButton } from "@/components/admin/SettingsForms";
+import { AppearancePicker, EmailStatus, PasswordForm, ProfileForm, ShowGuideButton, TakeTourButton } from "@/components/admin/SettingsForms";
 import { card } from "@/components/admin/styles";
 import { pageOrganiser } from "@/lib/auth";
 import { limitsFor } from "@/lib/config";
@@ -62,6 +62,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     Still missing: <b>{missing.join(", ")}</b>. Fields marked * complete your profile.
                   </p>
                 )}
+                <EmailStatus verified={!!org.email_verified_at} email={org.email} />
                 <ProfileForm
                   username={org.username}
                   initial={{
@@ -113,7 +114,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <p className="text-sm text-ink/70">
                     Creating an event, importing guests, designing the card, sending invites, ushers, helpers and the day itself.
                   </p>
-                  <ShowGuideButton />
+                  <div className="flex flex-wrap gap-2">
+                    <TakeTourButton />
+                    <ShowGuideButton />
+                  </div>
                 </div>
               </>
             )}

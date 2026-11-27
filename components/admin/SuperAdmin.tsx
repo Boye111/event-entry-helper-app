@@ -373,6 +373,7 @@ function OrganiserCard({ o, config }: { o: OrganiserSummary; config: AppConfig }
       </div>
       <p className="text-sm text-ink/60">
         {o.email ?? "No email"}
+        {o.email && (o.email_verified_at ? " ✓" : " (not confirmed)")}
         {o.phone ? ` · ${o.phone}` : ""}
       </p>
       <p className="mt-1 text-xs text-ink/50">

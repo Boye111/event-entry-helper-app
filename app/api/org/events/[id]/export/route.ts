@@ -23,6 +23,10 @@ export async function GET(_req: Request, ctx: IdCtx) {
       invite_link: inviteUrl(g.code),
       checked_in_at: g.checked_in_at ? new Date(g.checked_in_at).toISOString() : "",
       checked_in_by: g.checked_in_by ?? "",
+      rsvp: g.rsvp_status === "yes" ? "coming" : g.rsvp_status === "no" ? "not coming" : "",
+      rsvp_people: g.rsvp_status === "yes" ? (g.rsvp_count ?? "") : "",
+      rsvp_message: g.rsvp_note ?? "",
+      rsvp_at: g.rsvp_at ? new Date(g.rsvp_at).toISOString() : "",
     })),
   );
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");

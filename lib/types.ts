@@ -11,6 +11,12 @@ export type Guest = {
   checked_in_at: string | null;
   checked_in_by: string | null;
   created_at: string;
+  /** Answer from the invite page: "yes" / "no", or null = no reply yet. */
+  rsvp_status: "yes" | "no" | null;
+  /** People coming (0 for "no"), never more than seats. */
+  rsvp_count: number | null;
+  rsvp_note: string | null;
+  rsvp_at: string | null;
 };
 
 export type EventDetails = {
@@ -29,6 +35,8 @@ export type EventDetails = {
   photo_version: string | null;
   /** Invite card look (stored JSON; read it with readDesign() from lib/cardDesign.ts). */
   card_design: unknown;
+  /** Guests may answer Coming / Not coming on their invite page. */
+  rsvp_enabled: boolean;
   created_at: string;
 };
 

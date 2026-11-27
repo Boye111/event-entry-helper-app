@@ -109,6 +109,13 @@ export function SignupForm({ token }: { token?: string }) {
       >
         {busy ? "Creating…" : "Create account"}
       </button>
+      <p className="text-center text-[13px] text-ink/65">
+        We&apos;ll email you a link to confirm your address. By creating an account you agree to our{" "}
+        <Link href="/privacy" className="underline underline-offset-2">
+          privacy policy
+        </Link>
+        .
+      </p>
       {!token && (
         <p className="text-center text-[15px] text-ink/75">
           Already have an account?{" "}

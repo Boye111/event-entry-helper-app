@@ -10,7 +10,7 @@ export default async function EventGuestsPage({ params }: { params: Promise<{ id
   const { session, event } = await pageEvent((await params).id);
   return (
     <Dashboard
-      event={{ id: event.id, name: event.name, title: eventTitle(event), type: event.type, hasPhoto: !!event.photo_version }}
+      event={{ id: event.id, name: event.name, title: eventTitle(event), type: event.type, hasPhoto: !!event.photo_version, rsvpEnabled: event.rsvp_enabled }}
       localSiteUrl={siteUrlIsLocal() ? siteUrl() : null}
       viewer={session.role === "super" ? "super" : "organiser"}
     />

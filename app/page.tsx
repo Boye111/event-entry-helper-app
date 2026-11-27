@@ -333,6 +333,7 @@ export default function Home() {
               <Link href="/login" className="w-fit underline-offset-4 hover:underline">Log in</Link>
               <Link href="/forgot-password" className="w-fit underline-offset-4 hover:underline">Forgot password</Link>
               <a href="#faq" className="w-fit underline-offset-4 hover:underline">Questions</a>
+              <Link href="/privacy" className="w-fit underline-offset-4 hover:underline">Privacy policy</Link>
             </div>
           </div>
           <p className="mt-16 text-center text-[13px] leading-relaxed">

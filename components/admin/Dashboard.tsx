@@ -11,8 +11,8 @@ import { GuestCard, GuestRow } from "./GuestRow";
 import { StatsBar } from "./StatsBar";
 import { card, errorBox, input, primaryBtn, secondaryBtn, smallBtn, warnBox } from "./styles";
 
-type Filter = "all" | "arrived" | "pending";
-type EventInfo = { id: number; name: string; title: string; type: string; hasPhoto: boolean };
+type Filter = "all" | "arrived" | "pending" | "rsvp_yes" | "rsvp_no" | "rsvp_none";
+type EventInfo = { id: number; name: string; title: string; type: string; hasPhoto: boolean; rsvpEnabled: boolean };
 
 export function Dashboard({
   event,
@@ -84,6 +84,9 @@ export function Dashboard({
     return (guests ?? []).filter((g) => {
       if (filter === "arrived" && !g.checked_in_at) return false;
       if (filter === "pending" && g.checked_in_at) return false;
+      if (filter === "rsvp_yes" && g.rsvp_status !== "yes") return false;
+      if (filter === "rsvp_no" && g.rsvp_status !== "no") return false;
+      if (filter === "rsvp_none" && g.rsvp_status) return false;
       if (!term) return true;
       return (
         g.name.toLowerCase().includes(term) ||
@@ -167,8 +170,13 @@ export function Dashboard({
         )}
 
         <StatsBar stats={stats} />
+        {guests && (event.rsvpEnabled || guests.some((g) => g.rsvp_status)) && (
+          <div data-tour="rsvp">
+            <RsvpSummary guests={guests} filter={filter} setFilter={setFilter} enabled={event.rsvpEnabled} />
+          </div>
+        )}
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" data-tour="add-guest">
           <button onClick={() => setPanel(panel === "add" ? null : "add")} className={primaryBtn}>
             + Add guest
           </button>
@@ -281,8 +289,8 @@ export function Dashboard({
 
           {/* Phones: cards. Tablets and up: table. */}
           <ul className="md:hidden">
-            {visible.map((g) => (
-              <GuestCard key={g.id} {...rowProps(g)} />
+            {visible.map((g, n) => (
+              <GuestCard key={g.id} {...rowProps(g)} tourFirst={n === 0} />
             ))}
           </ul>
           <div className="hidden md:block">
@@ -297,8 +305,8 @@ export function Dashboard({
                 </tr>
               </thead>
               <tbody>
-                {visible.map((g) => (
-                  <GuestRow key={g.id} {...rowProps(g)} />
+                {visible.map((g, n) => (
+                  <GuestRow key={g.id} {...rowProps(g)} tourFirst={n === 0} />
                 ))}
               </tbody>
             </table>
@@ -329,6 +337,43 @@ export function Dashboard({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** How guests answered on their invite pages; tap a number to show those guests. */
+function RsvpSummary({
+  guests,
+  filter,
+  setFilter,
+  enabled,
+}: {
+  guests: Guest[];
+  filter: Filter;
+  setFilter: (f: Filter) => void;
+  enabled: boolean;
+}) {
+  const yes = guests.filter((g) => g.rsvp_status === "yes");
+  const no = guests.filter((g) => g.rsvp_status === "no").length;
+  const none = guests.filter((g) => !g.rsvp_status).length;
+  const people = yes.reduce((n, g) => n + (g.rsvp_count ?? 0), 0);
+  const chip = (f: Filter, text: string) => (
+    <button
+      type="button"
+      onClick={() => setFilter(filter === f ? "all" : f)}
+      aria-pressed={filter === f}
+      className={`rounded-full px-3 py-1.5 text-sm ${filter === f ? "bg-ink text-on-ink" : "bg-surface ring-1 ring-ink/10 hover:bg-ink/5"}`}
+    >
+      {text}
+    </button>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm font-semibold">RSVP</span>
+      {chip("rsvp_yes", `Coming: ${yes.length} (${people} people)`)}
+      {chip("rsvp_no", `Not coming: ${no}`)}
+      {chip("rsvp_none", `No reply: ${none}`)}
+      {!enabled && <span className="text-xs text-ink/55">RSVP is turned off for this event (Details tab).</span>}
     </div>
   );
 }

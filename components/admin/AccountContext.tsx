@@ -11,6 +11,10 @@ export type AccountInfo = {
   missing: string[];
   /** Show the finish-your-profile banner now. */
   remind: boolean;
+  /** The account's email while it is not confirmed yet (and email sending is set up); else null. */
+  unverifiedEmail: string | null;
+  /** Start the welcome tour by itself (never finished or skipped). */
+  tourDue: boolean;
 };
 
 const Ctx = createContext<AccountInfo | null>(null);

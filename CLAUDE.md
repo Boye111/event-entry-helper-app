@@ -11,7 +11,7 @@ profile + Settings (profile, security, appearance, account & limits, help), prof
 getting-started checklist, "How this works" panels + `/dashboard/help` guides, invite card designer (theme, accent,
 lettering, frame, wording) used by the card image, WhatsApp preview and invite page, activity log (per event on
 the Team tab, everything on `/admin`), super admin sign-up switch + default and per-account limits.
-Tests on a production build: `test:organisers` 96, `test:checkin` 50, `test:accounts` 62, all passing.
+Tests on a production build: `test:organisers` 96, `test:checkin` 50, `test:accounts` 82, all passing.
 The owner tested the previous version on a real phone and it worked.
 
 **Before deploying this version:** run `npm run db:migrate` against Supabase first (adds profile columns,
@@ -26,10 +26,18 @@ organisers (open sign-up with limits, switchable to invite-only).
 
 **Private notes:** `PROJECT_NOTES.local.md` in the project folder (gitignored) has the owner's fuller notes.
 
+**Second batch (2026-11-27, after the first push):** email via Gmail SMTP (`GMAIL_USER` + `GMAIL_APP_PASSWORD`,
+nodemailer) or Resend; email confirmation (`email_verifications`, `/verify-email/[token]`, blue banner, non-blocking);
+welcome tour (`components/admin/Tour.tsx`, `data-tour` attributes, `organisers.tour_seen_at`, event tour per device);
+RSVP on the invite page (`/api/rsvp/[code]`, guests.rsvp_*, `events.rsvp_enabled`, never checks in); `/privacy`
+(NDPA 2023). The owner chose Gmail because Resend can't verify `event-entry-one.vercel.app` (live address).
+Logo options were shown to the owner as an artifact (A–F: rings and monograms); waiting for their pick.
+
 **Backlog (agreed ideas, not built yet), roughly in priority order:**
-1. Email verification at sign-up (open sign-up accepts any email today).
-2. Logo: the current mark (ring + spark, `components/Logo.tsx`) is a placeholder until the owner decides.
-3. Bulk invites (email all / WhatsApp Business templates) and RSVP from the invite page.
+1. Logo: replace the placeholder mark in `components/Logo.tsx` (+ favicon / app icon) once the owner picks A–F.
+2. A custom domain (lets Resend send, nicer invite links). Changing SITE_URL after invites are sent breaks old QRs.
+3. Bulk invites (email all / WhatsApp Business templates).
+4. Next.js 16 upgrade (npm audit: postcss advisory inside next 15; build-time only).
 4. Impersonation ("see what this organiser sees") — deliberately skipped; opening their events covers it.
 5. Paid plans (Paystack / Flutterwave) if limits ever need to be sold; privacy policy + NDPA data deletion.
 
@@ -137,7 +145,8 @@ Never commit `.env`. `.env.example` lists every key. `NEXT_PUBLIC_SITE_URL` is l
 - APIs: `/api/auth/{login,admin,signup,join,usher,logout}`, `/api/org/...` (events, guests, ushers, team,
   invites, account), `/api/admin/...` (invites, organisers, events move), `/api/checkin`, `/api/guests/search`,
   `/api/headcount`, `/api/qr/[code]`, `/api/card/[code]`, `/api/og/[code]`, `/api/photo/[publicId]`.
-- Rate limits (in-memory per IP): logins, sign-up, check-in, forgot password (5/15 min), reset, password change.
+- Rate limits (in-memory per IP): logins, sign-up, check-in, forgot password (5/15 min), reset, password change, RSVP (30/15 min).
+- `/api/rsvp/[code]` is public (the unguessable code is the key) and only ever writes rsvp_* columns: rule 1 still holds.
 - New APIs: `/api/auth/{forgot,reset}`, `/api/org/account` (PATCH profile), `/api/org/account/{password,prefs}`,
   `/api/org/events/[id]/card` (GET preview image with `?d=<design json>`, PUT save), `/api/admin/config`.
 - **Don't name API paths with words ad blockers block** (`stats`, `analytics`, `track`, `metrics`, `pixel`,

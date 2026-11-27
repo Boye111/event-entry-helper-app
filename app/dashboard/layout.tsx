@@ -1,5 +1,6 @@
 import { AccountProvider, type AccountInfo } from "@/components/admin/AccountContext";
 import { getActiveSession } from "@/lib/auth";
+import { emailConfigured } from "@/lib/email";
 import { displayName, getOrganiser, missingProfile, remindProfile } from "@/lib/organisers";
 
 /** Loads the logged-in account once for every /dashboard page (header menu, profile reminder). */
@@ -15,6 +16,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         role: o.role,
         missing: missingProfile(o),
         remind: remindProfile(o),
+        unverifiedEmail:
+          o.email && !o.email_verified_at && (emailConfigured() || process.env.NODE_ENV !== "production") ? o.email : null,
+        tourDue: !o.tour_seen_at,
       };
     }
   }

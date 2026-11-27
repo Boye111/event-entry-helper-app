@@ -28,6 +28,13 @@ export const eventSchema = z.object({
   venue: optText(200),
   dress_code: optText(120),
   note: optText(1000),
+  rsvp_enabled: z.boolean().default(true),
+});
+
+export const rsvpSchema = z.object({
+  status: z.enum(["yes", "no"], "Choose whether you're coming"),
+  count: z.coerce.number().int().min(0).max(20).default(1),
+  note: optText(300),
 });
 
 export const checkinSchema = z.object({

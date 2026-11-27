@@ -218,3 +218,33 @@ ALTER TABLE activity_log ENABLE ROW LEVEL SECURITY;
 
 -- Invite card design per event (see lib/cardDesign.ts). Empty = the classic ivory card.
 ALTER TABLE events ADD COLUMN IF NOT EXISTS card_design JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+-- ============================================================================================
+-- Email verification, welcome tour, RSVP
+-- ============================================================================================
+ALTER TABLE organisers ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
+-- Set when the welcome tour has been finished or skipped (it starts by itself until then).
+ALTER TABLE organisers ADD COLUMN IF NOT EXISTS tour_seen_at TIMESTAMPTZ;
+
+-- One-time links that confirm an email address. Only a SHA-256 of the token is stored. `email` is the address
+-- the link was sent to: if the account's email changed since, the link no longer verifies anything.
+CREATE TABLE IF NOT EXISTS email_verifications (
+  id            SERIAL PRIMARY KEY,
+  organiser_id  INTEGER NOT NULL REFERENCES organisers(id) ON DELETE CASCADE,
+  email         TEXT NOT NULL,
+  token_hash    TEXT UNIQUE NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at    TIMESTAMPTZ NOT NULL,
+  used_at       TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS email_verifications_organiser_idx ON email_verifications (organiser_id);
+ALTER TABLE email_verifications ENABLE ROW LEVEL SECURITY;
+
+-- RSVP: guests answer on their invite page (never a check-in). rsvp_count = people coming (<= seats).
+ALTER TABLE events ADD COLUMN IF NOT EXISTS rsvp_enabled BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS rsvp_status TEXT;
+ALTER TABLE guests DROP CONSTRAINT IF EXISTS guests_rsvp_status_check;
+ALTER TABLE guests ADD CONSTRAINT guests_rsvp_status_check CHECK (rsvp_status IS NULL OR rsvp_status IN ('yes', 'no'));
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS rsvp_count INTEGER CHECK (rsvp_count IS NULL OR rsvp_count >= 0);
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS rsvp_note TEXT;
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS rsvp_at TIMESTAMPTZ;

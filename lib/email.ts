@@ -1,24 +1,66 @@
 import "server-only";
+import nodemailer, { type Transporter } from "nodemailer";
 import { APP_NAME } from "./site";
 
 /**
- * Sends email through Resend's HTTP API (https://resend.com, free tier: 3,000 emails a month).
- * Needs RESEND_API_KEY and EMAIL_FROM (an address on a domain verified in Resend, e.g.
- * "Ospiti <hello@yourdomain.com>"). Without a verified domain Resend only delivers to your own address.
+ * Sends email, through the first one that is set up:
+ *  1. Gmail (GMAIL_USER + GMAIL_APP_PASSWORD): a Google "app password" on your own Gmail. Free, about 500
+ *     emails a day, no domain needed. Sender shows as `${APP_NAME} <GMAIL_USER>` unless EMAIL_FROM is set
+ *     (Gmail only allows your own address or a verified alias there).
+ *  2. Resend (RESEND_API_KEY + EMAIL_FROM): needs a domain verified in Resend, whose DNS you control.
  *
- * Not set up: in development the email is printed in the server terminal so flows can be tested;
+ * Neither set up: in development the email is printed in the server terminal so flows can be tested;
  * in production it returns { sent: false } and the caller shows a plain message.
  */
-export function emailConfigured(): boolean {
-  return !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
+type Provider = "gmail" | "resend" | null;
+
+function provider(): Provider {
+  if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) return "gmail";
+  if (process.env.RESEND_API_KEY && process.env.EMAIL_FROM) return "resend";
+  return null;
 }
 
+export function emailConfigured(): boolean {
+  return provider() !== null;
+}
+
+/** An address people can write to about the app (privacy policy, help). */
+export function contactEmail(): string | null {
+  return process.env.CONTACT_EMAIL || process.env.GMAIL_USER || null;
+}
+
+let gmail: Transporter | null = null;
+
 export async function sendEmail(msg: { to: string; subject: string; text: string; html: string }): Promise<{ sent: boolean }> {
-  if (!emailConfigured()) {
+  const via = provider();
+  if (!via) {
     if (process.env.NODE_ENV !== "production") {
       console.log(`\n[email not configured: printing instead]\nTo: ${msg.to}\nSubject: ${msg.subject}\n\n${msg.text}\n`);
     }
     return { sent: false };
+  }
+  if (via === "gmail") {
+    try {
+      gmail ??= nodemailer.createTransport({
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        // App passwords are shown with spaces ("abcd efgh ijkl mnop"); Google accepts them without.
+        auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD!.replace(/\s+/g, "") },
+      });
+      await gmail.sendMail({
+        from: process.env.EMAIL_FROM || `${APP_NAME} <${process.env.GMAIL_USER}>`,
+        to: msg.to,
+        subject: msg.subject,
+        text: msg.text,
+        html: msg.html,
+      });
+      return { sent: true };
+    } catch (e) {
+      console.error("email: Gmail refused the message", e instanceof Error ? e.message : e);
+      gmail = null; // reconnect next time
+      return { sent: false };
+    }
   }
   try {
     const res = await fetch("https://api.resend.com/emails", {

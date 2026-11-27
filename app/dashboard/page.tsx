@@ -45,7 +45,11 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       <AdminHeader />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
         {siteUrlIsLocal() && <LocalUrlBanner siteUrl={siteUrl()} />}
-        {showGuide && <GettingStarted steps={steps} welcome={welcome} name={displayName(org).split(" ")[0]} />}
+        {showGuide && (
+          <div data-tour="guide">
+            <GettingStarted steps={steps} welcome={welcome} name={displayName(org).split(" ")[0]} />
+          </div>
+        )}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-serif text-3xl">Your events</h1>
@@ -62,7 +66,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                   + New event
                 </span>
               ) : (
-                <Link href="/dashboard/events/new" className={primaryBtn}>
+                <Link href="/dashboard/events/new" className={primaryBtn} data-tour="new-event">
                   + New event
                 </Link>
               )}
@@ -74,7 +78,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         </div>
 
         {events.length === 0 ? (
-          <div className={`${card} p-10 text-center`}>
+          <div className={`${card} p-10 text-center`} data-tour="events">
             <p className="font-serif text-2xl">No events yet</p>
             {canCreate ? (
               <>
@@ -88,7 +92,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             )}
           </div>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-tour="events">
             {events.map((e) => {
               const pct = e.seats ? Math.round((e.arrived_seats / e.seats) * 100) : 0;
               return (

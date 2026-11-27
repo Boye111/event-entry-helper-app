@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { EventPhoto } from "@/components/EventPhoto";
 import { cardFaces } from "@/components/InviteCardFace";
+import { RsvpForm } from "@/components/RsvpForm";
 import { Ornament } from "@/components/Ornament";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { paletteOf, readDesign, withAlpha } from "@/lib/cardDesign";
@@ -73,6 +75,7 @@ export default async function InvitePage({ params }: Props) {
         "--sage": p.muted,
         "--gold": p.accent,
         "--surface": p.dark ? withAlpha("#ffffff", 0.06) : "#ffffff",
+        "--on-ink": p.dark ? "#131110" : "#ffffff",
       } as React.CSSProperties)
     : undefined;
   const titleStyle = custom ? { fontFamily: faces.title, fontSize: d.font === "script" ? "1.25em" : undefined } : undefined;
@@ -140,6 +143,15 @@ export default async function InvitePage({ params }: Props) {
             )}
           </div>
 
+          {!guest.checked_in_at && e.rsvp_enabled && (
+            <div className="mt-6">
+              <RsvpForm
+                code={code}
+                seats={guest.seats}
+                initial={{ status: guest.rsvp_status, count: guest.rsvp_count, note: guest.rsvp_note }}
+              />
+            </div>
+          )}
           {!guest.checked_in_at && (
             <p className="mt-4 px-4 text-xs text-ink/50">
               Tip: take a screenshot of this page so you have your code even without internet. This code works once.
@@ -149,6 +161,11 @@ export default async function InvitePage({ params }: Props) {
           {e.note && <p className="mt-8 text-sm italic text-ink/70 lg:hidden">{e.note}</p>}
         </div>
       </div>
+      <p className="mt-10 text-center text-xs opacity-60 lg:absolute lg:inset-x-0 lg:bottom-4 lg:mt-0">
+        <Link href="/privacy" className="underline underline-offset-2">
+          Privacy
+        </Link>
+      </p>
     </main>
   );
 }

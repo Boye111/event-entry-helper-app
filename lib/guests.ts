@@ -3,7 +3,8 @@ import { sql } from "./db";
 import { newGuestCode } from "./codes";
 import type { CheckinResult, Guest, Stats } from "./types";
 
-const COLS = sql`id, event_id, code, name, phone, email, seats, side, table_no, checked_in_at, checked_in_by, created_at`;
+const COLS = sql`id, event_id, code, name, phone, email, seats, side, table_no, checked_in_at, checked_in_by, created_at,
+  rsvp_status, rsvp_count, rsvp_note, rsvp_at`;
 
 /**
  * The ONLY way a guest gets checked in. Single atomic conditional UPDATE —
@@ -34,6 +35,24 @@ export async function checkIn(
     checkedInAt: existing.checked_in_at,
     checkedInBy: existing.checked_in_by ?? "unknown",
   };
+}
+
+/**
+ * A guest's answer from their invite page. NEVER checks anyone in. Only while the event takes RSVPs and the
+ * guest hasn't arrived yet; the number coming is capped at the seats on the invite. Null = not allowed.
+ */
+export async function setRsvp(
+  code: string,
+  answer: { status: "yes" | "no"; count: number; note: string | null },
+): Promise<Guest | null> {
+  const count = answer.status === "no" ? 0 : Math.max(1, answer.count);
+  const rows = await sql<Guest[]>`
+    UPDATE guests g SET rsvp_status = ${answer.status}, rsvp_count = LEAST(${count}::int, g.seats),
+      rsvp_note = ${answer.note}, rsvp_at = now()
+    FROM events e
+    WHERE g.code = ${code} AND e.id = g.event_id AND e.rsvp_enabled AND g.checked_in_at IS NULL
+    RETURNING g.id`;
+  return rows.length ? getGuestByCode(code) : null;
 }
 
 export async function getGuestByCode(code: string): Promise<Guest | null> {

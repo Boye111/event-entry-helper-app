@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PasswordInput } from "@/components/PasswordInput";
+import { startTour } from "./Tour";
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { card, errorBox, input, label, primaryBtn, secondaryBtn } from "./styles";
 
@@ -170,5 +171,47 @@ export function ShowGuideButton() {
     >
       {busy ? "One moment…" : "Show the getting-started guide again"}
     </button>
+  );
+}
+
+/** Restart the welcome tour (it opens on the events page). */
+export function TakeTourButton() {
+  return (
+    <button
+      type="button"
+      className={secondaryBtn}
+      onClick={async () => {
+        await send("/api/org/account/prefs", "POST", { tourSeen: false });
+        startTour("home");
+      }}
+    >
+      Take the welcome tour
+    </button>
+  );
+}
+
+/** Email confirmation status next to the profile, with a resend button. */
+export function EmailStatus({ verified, email }: { verified: boolean; email: string | null }) {
+  const [state, setState] = useState<string | null>(null);
+  if (!email) return null;
+  if (verified) return <p className="text-sm text-green-700 dark:text-green-300">✓ {email} is confirmed.</p>;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-950 dark:bg-sky-900/30 dark:text-sky-100">
+      <span className="mr-auto">
+        <b>{email}</b> isn&apos;t confirmed yet.
+      </span>
+      <button
+        type="button"
+        className="rounded-lg bg-sky-900 px-3 py-1.5 font-semibold text-white dark:bg-sky-200 dark:text-sky-950"
+        onClick={async () => {
+          setState("Sending…");
+          const r = await send("/api/org/account/verify", "POST", {});
+          setState(r.ok ? "Sent. Check your inbox and spam folder." : r.error!);
+        }}
+      >
+        Send confirm link
+      </button>
+      {state && <p className="w-full">{state}</p>}
+    </div>
   );
 }
