@@ -15,7 +15,7 @@ export default async function VerifyEmailPage({ params }: { params: Promise<{ to
     <AuthShell
       title={done ? "Email confirmed" : "This link doesn't work any more"}
       photo="couple-hero.jpg"
-      photoAlt="A bride resting her head on her groom's shoulder"
+      photoAlt="A smiling bride and groom under a white gazebo"
       photoPosition="50% 30%"
     >
       {done ? (

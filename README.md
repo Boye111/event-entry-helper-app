@@ -214,8 +214,8 @@ image: `lib/cardImage.tsx`; in-page preview: `components/InviteCardFace.tsx`.
 
 ## Landing page photos
 
-`public/landing/couple-hero.jpg` (the big photo at the top, also on the login page) is the owner's own family photo,
-a still taken from their wedding video. The other `public/landing/*.jpg` are free photos from Pexels (credited in the
+`public/landing/couple-hero.jpg` (the big photo at the top, also on the login page) is the owner's own family photo
+(their sister's wedding). The other `public/landing/*.jpg` are free photos from Pexels (credited in the
 footer, list in `lib/landingPhotos.ts`). Replace any of them with your own photo under the same file name.
 
 ## Event-day checklist
