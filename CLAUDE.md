@@ -4,17 +4,18 @@
 
 _Last updated: 2026-11-27. Update this section at the end of every working session._
 
-**Status:** the app is now **Ospiti** (`APP_NAME` in `lib/site.ts`). Built and tested locally on 2026-11-27,
-**not committed or pushed yet** (live site still runs `428207c`): new landing page (photos from Pexels in
+**Status:** the app is now **Ospiti** (`APP_NAME` in `lib/site.ts`). Built, tested and **pushed to `main` on 2026-11-27**
+(Supabase migrated first; Gmail env vars set in Vercel by the owner): new landing page (photos from Pexels in
 `public/landing/`), open sign-up with limits, login with username or email, forgot password by email (Resend),
 profile + Settings (profile, security, appearance, account & limits, help), profile reminder banner,
 getting-started checklist, "How this works" panels + `/dashboard/help` guides, invite card designer (theme, accent,
 lettering, frame, wording) used by the card image, WhatsApp preview and invite page, activity log (per event on
 the Team tab, everything on `/admin`), super admin sign-up switch + default and per-account limits.
 Tests on a production build: `test:organisers` 96, `test:checkin` 50, `test:accounts` 82, all passing.
+The local `.env` also holds `SUPABASE_DATABASE_URL` (live pooler) for running migrations: `DATABASE_URL=<that> npx tsx db/migrate.ts`.
 The owner tested the previous version on a real phone and it worked.
 
-**Before deploying this version:** run `npm run db:migrate` against Supabase first (adds profile columns,
+**Already done for this version:** `npm run db:migrate` was run against Supabase (adds profile columns,
 `app_config`, `password_resets`, `activity_log`, `events.card_design`), then push. Open sign-up is **on** by
 default (5 events, 1,000 guests per event); switch it at `/admin` → Sign-up & limits. For reset emails add
 `RESEND_API_KEY` + `EMAIL_FROM` in Vercel (needs a domain verified in Resend); without them the live forgot-password
@@ -31,13 +32,14 @@ nodemailer) or Resend; email confirmation (`email_verifications`, `/verify-email
 welcome tour (`components/admin/Tour.tsx`, `data-tour` attributes, `organisers.tour_seen_at`, event tour per device);
 RSVP on the invite page (`/api/rsvp/[code]`, guests.rsvp_*, `events.rsvp_enabled`, never checks in); `/privacy`
 (NDPA 2023). The owner chose Gmail because Resend can't verify `event-entry-one.vercel.app` (live address).
-Logo options were shown to the owner as an artifact (A–F: rings and monograms); waiting for their pick.
+Logo: the owner picked **C "Ring and code"** (gold ring around a QR corner). `components/Logo.tsx` draws it; all
+files (SVG/PNG, light/dark/one-colour, lockup, app icon) are in `public/brand`, plus `app/favicon.ico`, `app/icon.png`,
+`app/apple-icon.png`; regenerate with `python scripts/brand/make-brand.py` (see `scripts/brand/README.md`).
 
 **Backlog (agreed ideas, not built yet), roughly in priority order:**
-1. Logo: replace the placeholder mark in `components/Logo.tsx` (+ favicon / app icon) once the owner picks A–F.
-2. A custom domain (lets Resend send, nicer invite links). Changing SITE_URL after invites are sent breaks old QRs.
-3. Bulk invites (email all / WhatsApp Business templates).
-4. Next.js 16 upgrade (npm audit: postcss advisory inside next 15; build-time only).
+1. A custom domain (lets Resend send, nicer invite links). Changing SITE_URL after invites are sent breaks old QRs.
+2. Bulk invites (email all / WhatsApp Business templates).
+3. Next.js 16 upgrade (npm audit: postcss advisory inside next 15; build-time only).
 4. Impersonation ("see what this organiser sees") — deliberately skipped; opening their events covers it.
 5. Paid plans (Paystack / Flutterwave) if limits ever need to be sold; privacy policy + NDPA data deletion.
 

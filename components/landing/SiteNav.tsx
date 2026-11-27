@@ -46,7 +46,7 @@ export function SiteNav({ overHero = true }: { overHero?: boolean }) {
     >
       <nav className="mx-auto flex h-16 max-w-[90rem] items-center gap-2 px-5 sm:px-8" aria-label="Main">
         <Link href="/" className="mr-auto rounded-md focus-visible:outline-2 focus-visible:outline-offset-4" onClick={() => setOpen(false)}>
-          <Logo textClass={light ? "text-white" : ""} markClass={`h-7 w-7 ${light ? "text-[#e9cf9f]" : "text-gold"}`} />
+          <Logo textClass={light ? "text-white" : ""} markClass={`h-7 w-7 ${light ? "text-white" : "text-ink"}`} ring={light ? "#e9cf9f" : undefined} />
         </Link>
         <ul className="hidden items-center gap-1 lg:flex">
           {LINKS.map(([href, label]) => (

@@ -29,7 +29,7 @@ export function AuthShell({
         <Image src={`/landing/${photo}`} alt={photoAlt} fill priority sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover object-[50%_25%]" />
         <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-[#131110]/45 px-5 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-8">
           <Link href="/" aria-label="Back to the home page">
-            <Logo textClass="text-white" markClass="h-7 w-7 text-[#e9cf9f]" />
+            <Logo textClass="text-white" markClass="h-7 w-7 text-white" ring="#e9cf9f" />
           </Link>
           <ThemeToggle className="!text-white !ring-white/40 hover:!bg-white/15 lg:hidden" />
         </div>

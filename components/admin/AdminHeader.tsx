@@ -43,7 +43,7 @@ export function AdminHeader({ event, viewer = "organiser" }: { event?: { id: num
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5">
         <Link href={home} className="mr-auto min-w-0">
           <span className="flex items-center gap-2">
-            <Logo markClass="h-6 w-6 text-gold" textClass="text-xl" />
+            <Logo markClass="h-6 w-6 text-ink" textClass="text-xl" />
             {viewer === "super" && <span className="ml-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold">Super admin</span>}
           </span>
           {event && <span className="mt-0.5 block truncate text-xs text-ink/60">{event.name}</span>}

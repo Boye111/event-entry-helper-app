@@ -240,9 +240,11 @@ RETURNING *;
 Postgres row locking guarantees only one request can flip `checked_in_at` from NULL, even with several gates
 scanning the same code at the same instant. `npm run test:checkin` fires 20 parallel scans and asserts exactly one ADMIT.
 
-## Renaming the app
+## Renaming the app, logo
 
-The product name is one constant: `APP_NAME` in `lib/site.ts`.
+The product name is one constant: `APP_NAME` in `lib/site.ts`. The logo ("Ring and code") is drawn in
+`components/Logo.tsx`; every logo file (SVG / PNG, light and dark, app icon, favicon) is in `public/brand`, made by
+`python scripts/brand/make-brand.py` (details in `scripts/brand/README.md`).
 
 ## Roadmap
 

@@ -93,7 +93,7 @@ export default function Home() {
               className="relative -mt-28 w-full max-w-[560px] bg-surface px-7 py-12 text-center sm:px-12 lg:mt-0 lg:-translate-x-[16%] lg:aspect-[5/7] lg:max-h-[82svh] lg:min-h-[640px] lg:py-14 flex flex-col items-center justify-center"
               data-reveal
             >
-              <LogoMark className="h-10 w-10 text-gold" />
+              <LogoMark className="h-11 w-11 text-ink" />
               <h1 id="hero-title" className="mt-6 font-serif text-[2.7rem] leading-[1.02] tracking-tight sm:text-6xl">
                 Invite them.
                 <br />
@@ -481,7 +481,7 @@ function FakeChat() {
 function FakeUsher() {
   return (
     <div className={`${ui} flex h-full flex-col items-center justify-center gap-3 p-6 text-center`}>
-      <LogoMark className="h-8 w-8 text-gold" />
+      <LogoMark className="h-8 w-8 text-ink" />
       <p className="font-serif text-lg">Hi Kemi</p>
       <p>Enter your PIN to start scanning for Tunde & Bisi&apos;s Wedding.</p>
       <p className="w-full rounded-lg border border-ink/15 py-3 text-xl tracking-[0.5em]">••••</p>
