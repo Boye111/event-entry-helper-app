@@ -102,6 +102,9 @@ async function main() {
     ["DELETE", `/api/org/events/${ev.id}`, "delete event"],
     ["PATCH", `/api/org/guests/${guest.id}`, "edit guest", guestBody],
     ["POST", `/api/org/guests/${guest.id}/undo`, "undo check-in"],
+    ["POST", `/api/org/guests/${guest.id}/sent`, "mark invite sent", { how: "shared" }],
+    ["GET", `/api/org/events/${ev.id}/send`, "see email-invite counts"],
+    ["POST", `/api/org/events/${ev.id}/send`, "email A's guests", { mode: "all" }],
     ["DELETE", `/api/org/guests/${guest.id}`, "delete guest"],
     ["POST", `/api/org/events/${ev.id}/guests/delete`, "bulk delete selected guests", { ids: [guest.id] }],
     ["POST", `/api/org/events/${ev.id}/guests/delete`, "delete all guests", { all: true }],
@@ -120,6 +123,18 @@ async function main() {
 
   const bCheckin = await (await post("/api/checkin", B, { code: guest.code, eventId: ev.id })).json().catch(() => ({}));
   check("B can't check in A's guest", bCheckin.status !== "admitted", bCheckin);
+  check("B can't see A's Let in list", (await get(`/api/checkin/recent?event=${ev.id}`, B)).status === 400);
+
+  // --- sending invites (A, own event)
+  const sendInfo = await (await get(`/api/org/events/${ev.id}/send`, A)).json();
+  check("send info has counts", typeof sendInfo.unsent === "number" && typeof sendInfo.withEmail === "number", sendInfo);
+  check("mark sent: bad body -> 400", (await post(`/api/org/guests/${guest.id}/sent`, A, { how: "x" })).status === 400);
+  check("mark sent -> ok", (await post(`/api/org/guests/${guest.id}/sent`, A, { how: "shared" })).status === 200);
+  const marked = ((await (await get(`/api/org/events/${ev.id}/guests`, A)).json()).guests as { id: number; invite_shared_at: string | null }[]).find((g) => g.id === guest.id);
+  check("guest shows as sent", !!marked?.invite_shared_at, marked);
+  await post(`/api/org/guests/${guest.id}/sent`, A, { how: "unsent" });
+  const unmarked = ((await (await get(`/api/org/events/${ev.id}/guests`, A)).json()).guests as { id: number; invite_shared_at: string | null }[]).find((g) => g.id === guest.id);
+  check("mark not sent clears it", unmarked?.invite_shared_at === null, unmarked);
   check("B can't search A's guests", (await get(`/api/guests/search?event=${ev.id}&q=Guest`, B)).status === 400);
   check("B can't read A's stats", (await get(`/api/headcount?event=${ev.id}`, B)).status === 400);
   for (const page of ["", "/ushers", "/details", "/team"]) {

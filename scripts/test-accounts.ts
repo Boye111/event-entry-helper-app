@@ -181,7 +181,8 @@ async function main() {
   check("event: turn RSVP off", (await send("PATCH", `/api/org/events/${ev.id}`, A, { name: "ZZ limits", type: "wedding", hosts: "Ada & Charles", rsvp_enabled: false })).status === 200);
   check("RSVP refused while turned off -> 409", (await rsvp(two.code, { status: "no" })).status === 409);
   await send("PATCH", `/api/org/events/${ev.id}`, A, { name: "ZZ limits", type: "wedding", hosts: "Ada & Charles", rsvp_enabled: true });
-  check("organiser scans the guest in", (await (await post("/api/checkin", A, { code: two.code, eventId: ev.id })).json()).status === "admitted");
+  check("scanning a 2-seat invite asks how many", (await (await post("/api/checkin", A, { code: two.code, eventId: ev.id })).json()).status === "choose");
+  check("organiser scans 1 of 2 in", (await (await post("/api/checkin", A, { code: two.code, eventId: ev.id, people: 1 })).json()).status === "admitted");
   check("RSVP refused after check-in -> 409", (await rsvp(two.code, { status: "no" })).status === 409);
 
   // --- email confirmation (link planted in the DB, as with the reset link)

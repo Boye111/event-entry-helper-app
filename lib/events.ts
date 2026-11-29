@@ -33,7 +33,7 @@ export async function listEvents(organiserId: number | null): Promise<EventRow[]
       count(g.id)::int AS guests,
       coalesce(sum(g.seats), 0)::int AS seats,
       count(g.checked_in_at)::int AS arrived_guests,
-      coalesce(sum(g.seats) FILTER (WHERE g.checked_in_at IS NOT NULL), 0)::int AS arrived_seats
+      coalesce(sum(g.seats_in), 0)::int AS arrived_seats
     FROM events e LEFT JOIN guests g ON g.event_id = e.id
     WHERE ${
       organiserId === null

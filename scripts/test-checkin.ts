@@ -124,8 +124,8 @@ async function main() {
     check("old link stops working after reset", (await tryUsher(uC.token, uC.pin)).status === 401);
 
     // --- guests (with email) belong to one event
-    const mk = async (ev: Ev, name: string, email?: string) => {
-      const res = await post(`/api/org/events/${ev.id}/guests`, admin, { name, seats: 2, email });
+    const mk = async (ev: Ev, name: string, email?: string, seats = 1) => {
+      const res = await post(`/api/org/events/${ev.id}/guests`, admin, { name, seats, email });
       return (await res.json()).guest as G & { email: string | null; event_id: number };
     };
     const g1 = await mk(evA, "ZZ Test Single", "Single@Example.com");
@@ -211,6 +211,55 @@ async function main() {
     })[];
     const countA = ushers.find((u) => u.id === uA.id)?.admitted;
     check("usher A admitted count = 2", countA === 2, countA);
+
+    // --- partial entry: one invite for several people, coming at different times
+    type R = { status: string; people?: number; remaining?: number; changed?: boolean; entries?: unknown[]; guest?: { seats_in: number } };
+    const scan = async (cookie: string, code: string, people?: number) =>
+      (await (await post("/api/checkin", cookie, { code, people })).json()) as R;
+    const fam = await mk(evA, "ZZ Test Family", undefined, 3);
+    const p1 = await scan(usherA, fam.code);
+    check("3-seat invite: fresh scan asks how many (choose, 3 left)", p1.status === "choose" && p1.remaining === 3, p1);
+    const famRow = async () => ((await (await get(`/api/org/events/${evA.id}/guests`, admin)).json()).guests as (G & { seats_in: number; checked_in_at: string | null })[]).find((g) => g.id === fam.id)!;
+    check("asking wrote nothing", (await famRow()).seats_in === 0 && (await famRow()).checked_in_at === null);
+    const p2 = await scan(usherA, fam.code, 1);
+    check("1 of 3 enters -> admitted, people 1", p2.status === "admitted" && p2.people === 1 && p2.guest?.seats_in === 1, p2);
+    check("invite page still shows the QR after 1 of 3", (await (await get(`/invite/${fam.code}`)).text()).includes("Your entry QR code"));
+    const p3 = await scan(usherB, fam.code);
+    check("next scan: choose, 2 left, earlier entry listed", p3.status === "choose" && p3.remaining === 2 && p3.entries?.length === 1, p3);
+    const p4 = await scan(usherB, fam.code, 3);
+    check("asking for more than are left -> choose again (changed)", p4.status === "choose" && p4.remaining === 2 && p4.changed === true, p4);
+    const p5 = await scan(usherB, fam.code, 2);
+    check("the other 2 enter later -> admitted, all 3 in", p5.status === "admitted" && p5.guest?.seats_in === 3, p5);
+    const shrink = await send("PATCH", `/api/org/guests/${fam.id}`, admin, { name: "ZZ Test Family", seats: 2 });
+    check("seats can't be set below people already in (3 in, set 2 -> 400)", shrink.status === 400, shrink.status);
+    const p6 = await scan(usherA, fam.code);
+    check("after everyone is in -> already_used with 2 entries", p6.status === "already_used" && p6.entries?.length === 2, p6);
+    check("invite page says checked in when all are in", (await (await get(`/invite/${fam.code}`)).text()).includes("Checked in"));
+    const hc = await (await get(`/api/headcount`, usherA)).json();
+    check("headcount counts people in, not invites (1 + 1 + 3 = 5)", hc.arrived_seats === 5, hc);
+
+    // --- partial entry race: a 5-seat invite, 20 parallel "1 person" scans -> exactly 5 admitted
+    const big = await mk(evA, "ZZ Test Big Family", undefined, 5);
+    const race = await Promise.all(Array.from({ length: 20 }, (_, i) => scan(i % 2 ? usherA : usherB, big.code, 1)));
+    const ok = race.filter((r) => r.status === "admitted").length;
+    check(`20 parallel 1-person scans on a 5-seat invite -> exactly 5 admitted (got ${ok})`, ok === 5);
+    check("the rest were told it's full", race.every((r) => r.status === "admitted" || r.status === "already_used"), race.map((r) => r.status));
+
+    // --- the scanner's read-only "Let in" list
+    const recent = await (await get(`/api/checkin/recent`, usherA)).json();
+    const names = (recent.entries as { guest_name: string }[]).map((e) => e.guest_name);
+    check("usher sees everyone let in (any usher)", names.includes("ZZ Test Family") && names.includes("ZZ Test Single") && names.filter((n) => n === "ZZ Test Big Family").length === 5, names);
+    check("Let in list can be searched", ((await (await get(`/api/checkin/recent?q=Big`, usherA)).json()).entries as unknown[]).length === 5);
+    const recentOther = await (await get(`/api/checkin/recent?event=${evB.id}`, usherA)).json();
+    check("usher can't see another event's list (event param ignored)", !(recentOther.entries as { guest_name: string }[]).some((e) => e.guest_name === "ZZ Test Other Event"));
+    check("Let in list needs a login", (await get(`/api/checkin/recent`)).status === 401);
+    check("there is no way to change entries from the scanner", (await send("DELETE", `/api/checkin/recent`, usherA)).status === 405);
+
+    // --- undo clears every entry on the invite
+    await post(`/api/org/guests/${fam.id}/undo`, admin);
+    check("undo: seats_in back to 0", (await famRow()).seats_in === 0);
+    check("undo: entries gone from the Let in list", !(((await (await get(`/api/checkin/recent`, usherA)).json()).entries as { guest_name: string }[]).some((e) => e.guest_name === "ZZ Test Family")));
+    check("undo: fresh scan asks again", (await scan(usherA, fam.code)).status === "choose");
   } finally {
     for (const ev of [evA, evB]) if (ev?.id) await send("DELETE", `/api/org/events/${ev.id}`, admin);
   }

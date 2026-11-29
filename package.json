@@ -21,6 +21,7 @@
     "next": "15.5.29",
     "nodemailer": "^10.6.1",
     "papaparse": "^5.7.1",
+    "pdfjs-dist": "5.7.284",
     "pngjs": "7.0.0",
     "postgres": "^4.1.1",
     "qrcode": "^1.5.4",

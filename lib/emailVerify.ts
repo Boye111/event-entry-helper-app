@@ -25,21 +25,52 @@ export async function recentVerifications(organiserId: number, minutes: number):
   return r?.n ?? 0;
 }
 
+type Account = { id: number; username: string; full_name: string | null; email: string | null; role?: "organiser" | "helper" };
+
 /**
  * Emails a fresh confirm link to the account's current address. Returns whether an email went out.
  * Does nothing when email isn't set up on a live site (the app then simply doesn't ask for verification).
+ * `welcome`: the first email after sign-up. Same confirm button, but it greets the new account and lists the
+ * first steps; `organisers.welcome_sent_at` is set so it only ever goes out once.
  */
-export async function sendVerification(o: { id: number; username: string; full_name: string | null; email: string | null }) {
+export async function sendVerification(o: Account, opts: { welcome?: boolean } = {}) {
   if (!o.email) return { sent: false };
   if (!emailConfigured() && process.env.NODE_ENV === "production") return { sent: false };
   const token = newToken();
   await sql`
     INSERT INTO email_verifications (organiser_id, email, token_hash, expires_at)
     VALUES (${o.id}, ${o.email.toLowerCase()}, ${hash(token)}, now() + make_interval(hours => ${VERIFY_HOURS}))`;
+  const name = o.full_name?.trim() || o.username;
+  if (opts.welcome) {
+    const helper = o.role === "helper";
+    const { html, text } = brandedEmail({
+      heading: `Welcome to ${APP_NAME}`,
+      paragraphs: [
+        `Hi ${name}, thank you for joining ${APP_NAME}. Your username is "${o.username}".`,
+        ...(helper
+          ? [
+              "You've been added as a helper on an event. Log in to see it: you can add guests, send invites, set up ushers and open the scanner.",
+            ]
+          : [
+              "Getting your first event ready takes about ten minutes:",
+              "1. Create your event: names, date, venue and a photo.",
+              "2. Add your guests one by one, or upload your list (Excel, CSV or PDF).",
+              "3. Design the invite card, then send each guest their invite on WhatsApp, Instagram, email or any app.",
+              "4. Add your ushers. Each one gets a scanner link and a PIN for the day.",
+            ]),
+        `Please confirm ${o.email} is your email with the button below (it works for ${VERIFY_HOURS} hours). We only use it for your account, such as resetting your password.`,
+      ],
+      button: { label: "Confirm my email", url: `${siteUrl()}/verify-email/${token}` },
+      footer: `Questions? Open Settings → Help in the app. Didn't create a ${APP_NAME} account? You can ignore this email.`,
+    });
+    const r = await sendEmail({ to: o.email, subject: `Welcome to ${APP_NAME}`, html, text });
+    if (r.sent) await sql`UPDATE organisers SET welcome_sent_at = now() WHERE id = ${o.id} AND welcome_sent_at IS NULL`;
+    return r;
+  }
   const { html, text } = brandedEmail({
     heading: "Confirm your email",
     paragraphs: [
-      `Hi ${o.full_name?.trim() || o.username},`,
+      `Hi ${name},`,
       `Please confirm that ${o.email} is your email address for your ${APP_NAME} account "${o.username}". We use it to reset your password if you ever forget it.`,
       `The button works for ${VERIFY_HOURS} hours.`,
     ],

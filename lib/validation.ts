@@ -41,6 +41,8 @@ export const checkinSchema = z.object({
   code: z.string().min(1).max(500),
   /** Only used when the admin scans; ushers are always locked to their own event. */
   eventId: z.coerce.number().int().positive().optional(),
+  /** How many of the invite's people are entering now (multi-seat invites). Omitted on a fresh scan. */
+  people: z.coerce.number().int().min(1).max(50).optional(),
 });
 
 export function firstError(e: z.ZodError): string {

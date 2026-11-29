@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { formatCheckinTime, plural } from "@/lib/format";
+import { formatCheckinTime } from "@/lib/format";
 import { useSiteUrl } from "@/components/SiteUrl";
 import { joinUsher } from "@/lib/site";
 import type { Usher } from "@/lib/types";
@@ -153,7 +153,7 @@ function UsherCard({ usher: u, eventName, onChanged }: { usher: Usher; eventName
   const status = [
     u.phone,
     u.last_login_at ? `Logged in ${formatCheckinTime(u.last_login_at)}` : "Hasn't opened the link yet",
-    `Admitted ${plural(u.admitted, "guest")}`,
+    `Let in ${u.admitted} ${u.admitted === 1 ? "person" : "people"}`,
   ]
     .filter(Boolean)
     .join(" · ");

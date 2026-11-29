@@ -11,11 +11,30 @@ export function CameraView({ onDecode, paused }: Props) {
   const pausedRef = useRef(paused);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(true);
+  // Bumped each time the page comes back into view: ushers switch to WhatsApp, calls, etc. between guests,
+  // and phones stop the camera in the background. Stop it ourselves when hidden and start a fresh one on return.
+  const [run, setRun] = useState(0);
+  const [hidden, setHidden] = useState(false);
 
   onDecodeRef.current = onDecode;
   pausedRef.current = paused;
 
   useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "hidden") setHidden(true);
+      else {
+        setHidden(false);
+        setRun((n) => n + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  useEffect(() => {
+    if (hidden) return;
+    setError(null);
+    setStarting(true);
     let cancelled = false;
     let instance: Html5Qrcode | null = null;
 
@@ -52,7 +71,7 @@ export function CameraView({ onDecode, paused }: Props) {
             ? "Camera permission was blocked. Tap the lock icon in the address bar → allow Camera, then reload."
             : /secure|https/i.test(msg)
               ? "The camera needs HTTPS. Open the live site link (https://…)."
-              : "Couldn't start the camera. Reload the page, or use Search.",
+              : "Couldn't start the camera. Tap Try again, or use Search.",
         );
       } finally {
         if (!cancelled) setStarting(false);
@@ -64,8 +83,15 @@ export function CameraView({ onDecode, paused }: Props) {
       const s = scannerRef.current;
       scannerRef.current = null;
       if (s?.isScanning) void s.stop().then(() => s.clear()).catch(() => {});
+      else {
+        try {
+          s?.clear();
+        } catch {
+          /* nothing to clear */
+        }
+      }
     };
-  }, []);
+  }, [run, hidden]);
 
   return (
     <div className="absolute inset-0">
@@ -74,7 +100,12 @@ export function CameraView({ onDecode, paused }: Props) {
         <div className="absolute inset-0 flex items-center justify-center text-white/70">Starting camera…</div>
       )}
       {error && (
-        <div className="absolute inset-0 flex items-center justify-center p-8 text-center text-lg">{error}</div>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 p-8 text-center text-lg">
+          <p>{error}</p>
+          <button onClick={() => setRun((n) => n + 1)} className="rounded-xl bg-white px-6 py-3 font-bold text-black">
+            Try again
+          </button>
+        </div>
       )}
       {!error && !starting && (
         <p className="absolute bottom-4 left-0 right-0 text-center text-sm text-white/80 drop-shadow">

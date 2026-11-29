@@ -21,6 +21,7 @@ export async function GET(_req: Request, ctx: IdCtx) {
       table_no: g.table_no ?? "",
       code: g.code,
       invite_link: inviteUrl(g.code),
+      people_in: g.seats_in,
       checked_in_at: g.checked_in_at ? new Date(g.checked_in_at).toISOString() : "",
       checked_in_by: g.checked_in_by ?? "",
       rsvp: g.rsvp_status === "yes" ? "coming" : g.rsvp_status === "no" ? "not coming" : "",

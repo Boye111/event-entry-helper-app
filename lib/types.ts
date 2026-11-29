@@ -6,8 +6,11 @@ export type Guest = {
   phone: string | null;
   email: string | null;
   seats: number;
+  /** People already admitted on this invite (0..seats). An invite can be used in parts until all are in. */
+  seats_in: number;
   side: string | null;
   table_no: string | null;
+  /** FIRST arrival on this invite (null = nobody in yet). */
   checked_in_at: string | null;
   checked_in_by: string | null;
   created_at: string;
@@ -17,7 +20,16 @@ export type Guest = {
   rsvp_count: number | null;
   rsvp_note: string | null;
   rsvp_at: string | null;
+  /** When the invite email last went out / the organiser last sent it by WhatsApp or another app. */
+  invite_emailed_at: string | null;
+  invite_shared_at: string | null;
 };
+
+/** One admit at the gate: some or all of an invite's people. */
+export type Entry = { people: number; at: string; by: string };
+
+/** An admit as listed on the scanner's "Let in" tab (read only). */
+export type EntryRow = Entry & { id: number; guest_name: string; seats: number; seats_in: number; table_no: string | null; side: string | null };
 
 export type EventDetails = {
   id: number;
@@ -50,8 +62,12 @@ export type Stats = {
 };
 
 export type CheckinResult =
-  | { status: "admitted"; guest: Guest; checkedInAt: string; checkedInBy: string }
-  | { status: "already_used"; guest: Guest; checkedInAt: string; checkedInBy: string }
+  /** `people` came in on this scan; `entries` = every admit on this invite so far (newest first). */
+  | { status: "admitted"; guest: Guest; people: number; checkedInAt: string; checkedInBy: string; entries: Entry[] }
+  /** Several people still to come on this invite: the usher picks how many are entering now. Nothing written. */
+  | { status: "choose"; guest: Guest; remaining: number; entries: Entry[]; /** someone else used seats meanwhile */ changed?: boolean }
+  /** Every seat on this invite has already come in. */
+  | { status: "already_used"; guest: Guest; checkedInAt: string; checkedInBy: string; entries: Entry[] }
   | { status: "invalid" }
   /** Real code, but for a different event than the one this scanner is working */
   | { status: "wrong_event" };
@@ -67,6 +83,6 @@ export type Usher = {
   version: number;
   last_login_at: string | null;
   created_at: string;
-  /** Guests this usher admitted */
+  /** People this usher let in (sum over their admits) */
   admitted: number;
 };

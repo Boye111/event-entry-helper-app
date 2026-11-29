@@ -2,13 +2,20 @@
 
 import { useEffect } from "react";
 import { formatCheckinTime, plural } from "@/lib/format";
-import type { CheckinResult } from "@/lib/types";
+import type { CheckinResult, Entry } from "@/lib/types";
 
 export type ScanOutcome = CheckinResult | { status: "error"; message: string };
 
 const AUTO_DISMISS_MS = 3500;
 
-export function ResultScreen({ result, onNext }: { result: ScanOutcome; onNext: () => void }) {
+type Props = {
+  result: ScanOutcome;
+  onNext: () => void;
+  /** "choose" screen: the usher picked how many of the invite's people are entering now. */
+  onChoose: (people: number) => void;
+};
+
+export function ResultScreen({ result, onNext, onChoose }: Props) {
   // Green auto-resumes so a busy gate keeps moving; red/yellow wait for a tap so the usher reads them.
   useEffect(() => {
     if (result.status !== "admitted") return;
@@ -31,8 +38,14 @@ export function ResultScreen({ result, onNext }: { result: ScanOutcome; onNext: 
         <>
           <p className="text-4xl font-bold mt-2 break-words">{g.name}</p>
           <p className="mt-6 inline-block rounded-2xl bg-white/20 px-6 py-3 text-3xl font-extrabold">
-            Give {plural(g.seats, "wristband")}
+            Give {plural(result.people, "wristband")}
           </p>
+          {g.seats > 1 && (
+            <p className="mt-4 text-xl font-semibold">
+              {g.seats_in} of {g.seats} now in
+              {g.seats_in < g.seats ? ` · ${g.seats - g.seats_in} still to come` : " · everyone on this invite"}
+            </p>
+          )}
           {(g.side || g.table_no) && (
             <p className="mt-4 text-xl opacity-90">
               {[g.side && cap(g.side), g.table_no && `Table ${g.table_no}`].filter(Boolean).join(" · ")}
@@ -42,20 +55,65 @@ export function ResultScreen({ result, onNext }: { result: ScanOutcome; onNext: 
       );
       break;
     }
-    case "already_used":
+    case "choose": {
+      const g = result.guest;
+      bg = "bg-sky-700";
+      icon = "?";
+      title = "HOW MANY NOW?";
+      const counts = Array.from({ length: result.remaining }, (_, i) => i + 1);
+      body = (
+        <>
+          <p className="text-4xl font-bold mt-2 break-words">{g.name}</p>
+          <p className="mt-4 text-xl">
+            Invite for {g.seats} · <b>{result.remaining} still to come</b>
+          </p>
+          {result.changed && (
+            <p className="mt-3 rounded-xl bg-white/15 px-4 py-2 text-lg font-semibold">
+              Another usher just let some of them in. Only {result.remaining} left now.
+            </p>
+          )}
+          <EntryList entries={result.entries} label="Already in" />
+          <p className="mt-6 text-lg">How many of them are at the gate now?</p>
+          <div className={`mt-3 grid gap-3 ${counts.length > 4 ? "grid-cols-4" : counts.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+            {counts.map((n) => (
+              <button
+                key={n}
+                onClick={() => onChoose(n)}
+                className={`rounded-2xl bg-white py-4 text-2xl font-extrabold text-sky-800 active:scale-[0.97] ${
+                  n === result.remaining && counts.length > 1 && counts.length <= 4 && counts.length % 2 === 1 ? "col-span-2" : ""
+                }`}
+              >
+                {n === result.remaining && n > 1 ? `All ${n}` : n}
+              </button>
+            ))}
+          </div>
+        </>
+      );
+      break;
+    }
+    case "already_used": {
+      const g = result.guest;
       title = "ALREADY USED";
       body = (
         <>
-          <p className="text-4xl font-bold mt-2 break-words">{result.guest.name}</p>
-          <p className="mt-6 text-2xl">
-            Checked in at <b>{formatCheckinTime(result.checkedInAt)}</b>
-            <br />
-            by <b>{result.checkedInBy}</b>
-          </p>
+          <p className="text-4xl font-bold mt-2 break-words">{g.name}</p>
+          {g.seats > 1 && result.entries.length > 0 ? (
+            <>
+              <p className="mt-6 text-2xl font-semibold">All {g.seats} people on this invite are already in.</p>
+              <EntryList entries={result.entries} label="Let in" />
+            </>
+          ) : (
+            <p className="mt-6 text-2xl">
+              Checked in at <b>{formatCheckinTime(result.checkedInAt)}</b>
+              <br />
+              by <b>{result.checkedInBy}</b>
+            </p>
+          )}
           <p className="mt-6 text-lg opacity-90">Do not admit. Send to the organiser if there is a problem.</p>
         </>
       );
       break;
+    }
     case "invalid":
       bg = "bg-amber-500 text-black";
       icon = "?";
@@ -81,16 +139,20 @@ export function ResultScreen({ result, onNext }: { result: ScanOutcome; onNext: 
       className={`fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center text-white ${bg}`}
       role="alert"
       aria-live="assertive"
-      onClick={onNext}
+      onClick={result.status === "choose" ? undefined : onNext}
     >
-      <div className="text-8xl font-black leading-none">{icon}</div>
-      <h2 className="mt-4 text-5xl font-black tracking-tight">{title}</h2>
-      <div className="max-w-md">{body}</div>
+      <div className="flex max-h-full w-full flex-col items-center overflow-y-auto pb-28 pt-[max(1.5rem,env(safe-area-inset-top))]">
+        <div className={`${result.status === "choose" ? "text-6xl" : "text-8xl"} font-black leading-none`}>{icon}</div>
+        <h2 className={`mt-4 ${result.status === "choose" ? "text-4xl" : "text-5xl"} font-black tracking-tight`}>{title}</h2>
+        <div className="w-full max-w-md">{body}</div>
+      </div>
       <button
         onClick={onNext}
-        className="absolute bottom-8 left-6 right-6 rounded-2xl bg-white py-5 text-2xl font-bold text-black active:scale-[0.99]"
+        className={`absolute bottom-8 left-6 right-6 rounded-2xl py-5 text-2xl font-bold active:scale-[0.99] ${
+          result.status === "choose" ? "bg-white/15 text-white ring-2 ring-white/50" : "bg-white text-black"
+        }`}
       >
-        Scan next
+        {result.status === "choose" ? "Cancel" : "Scan next"}
       </button>
       {result.status === "admitted" && (
         <div
@@ -100,6 +162,20 @@ export function ResultScreen({ result, onNext }: { result: ScanOutcome; onNext: 
       )}
       <style>{`@keyframes shrink { from { width: 100% } to { width: 0 } }`}</style>
     </div>
+  );
+}
+
+function EntryList({ entries, label }: { entries: Entry[]; label: string }) {
+  if (entries.length === 0) return null;
+  return (
+    <ul className="mx-auto mt-4 w-fit space-y-1 text-left text-lg">
+      {entries.slice(0, 4).map((e, i) => (
+        <li key={i}>
+          {label}: <b>{e.people}</b> at <b>{formatCheckinTime(e.at)}</b> by {e.by}
+        </li>
+      ))}
+      {entries.length > 4 && <li className="opacity-80">…and {entries.length - 4} more</li>}
+    </ul>
   );
 }
 

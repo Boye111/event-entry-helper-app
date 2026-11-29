@@ -248,3 +248,39 @@ ALTER TABLE guests ADD CONSTRAINT guests_rsvp_status_check CHECK (rsvp_status IS
 ALTER TABLE guests ADD COLUMN IF NOT EXISTS rsvp_count INTEGER CHECK (rsvp_count IS NULL OR rsvp_count >= 0);
 ALTER TABLE guests ADD COLUMN IF NOT EXISTS rsvp_note TEXT;
 ALTER TABLE guests ADD COLUMN IF NOT EXISTS rsvp_at TIMESTAMPTZ;
+
+-- ============================================================================================
+-- Partial entry: an invite for several people can be used in parts (e.g. 1 now, 1 later) until every seat
+-- has come in. `seats_in` = people already admitted on this invite (0..seats). `checked_in_at/by` stay the
+-- FIRST arrival. Every admit is one row in `checkins` (who, how many, when), written in the same statement.
+-- ============================================================================================
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS seats_in INTEGER NOT NULL DEFAULT 0;
+-- Before this, one scan admitted the whole invite: copy that over (safe to re-run: new admits set both).
+UPDATE guests SET seats_in = seats WHERE checked_in_at IS NOT NULL AND seats_in = 0;
+ALTER TABLE guests DROP CONSTRAINT IF EXISTS guests_seats_in_check;
+ALTER TABLE guests ADD CONSTRAINT guests_seats_in_check CHECK (seats_in >= 0 AND seats_in <= seats);
+
+CREATE TABLE IF NOT EXISTS checkins (
+  id          BIGSERIAL PRIMARY KEY,
+  event_id    INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  guest_id    INTEGER NOT NULL REFERENCES guests(id) ON DELETE CASCADE,
+  people      INTEGER NOT NULL CHECK (people > 0),
+  usher_id    INTEGER REFERENCES ushers(id) ON DELETE SET NULL,
+  usher_name  TEXT NOT NULL,
+  at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS checkins_event_idx ON checkins (event_id, at DESC);
+CREATE INDEX IF NOT EXISTS checkins_guest_idx ON checkins (guest_id);
+ALTER TABLE checkins ENABLE ROW LEVEL SECURITY;
+INSERT INTO checkins (event_id, guest_id, people, usher_id, usher_name, at)
+SELECT g.event_id, g.id, g.seats_in, g.checked_in_usher_id, coalesce(g.checked_in_by, 'unknown'), g.checked_in_at
+FROM guests g
+WHERE g.checked_in_at IS NOT NULL AND g.seats_in > 0 AND g.event_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM checkins c WHERE c.guest_id = g.id);
+
+-- Welcome email sent once per account (set when it goes out).
+ALTER TABLE organisers ADD COLUMN IF NOT EXISTS welcome_sent_at TIMESTAMPTZ;
+-- Bulk email invites: when this guest's invite email last went out (so "email everyone" can skip them).
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS invite_emailed_at TIMESTAMPTZ;
+-- Sent by hand (WhatsApp, or the phone share sheet): when the organiser last sent this guest their invite.
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS invite_shared_at TIMESTAMPTZ;

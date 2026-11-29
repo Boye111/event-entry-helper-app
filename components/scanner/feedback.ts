@@ -26,12 +26,17 @@ export function unlockAudio() {
   }
 }
 
-export function feedback(kind: "ok" | "used" | "invalid" | "error") {
+export function feedback(kind: "ok" | "ask" | "used" | "invalid" | "error") {
   try {
     unlockAudio();
     if (kind === "ok") {
       tone(1046, 0, 0.18);
       navigator.vibrate?.(150);
+    } else if (kind === "ask") {
+      // Two quick rising notes: "look at the screen, choose".
+      tone(784, 0, 0.12);
+      tone(988, 0.14, 0.14);
+      navigator.vibrate?.([60, 60, 60]);
     } else {
       tone(220, 0, 0.22);
       tone(220, 0.3, 0.35);

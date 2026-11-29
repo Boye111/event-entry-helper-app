@@ -17,7 +17,7 @@ const COLS = sql`u.id, u.event_id, u.token, u.name, u.phone, u.pin, u.active, u.
 
 export async function listUshers(eventId: number): Promise<Usher[]> {
   return sql<Usher[]>`
-    SELECT ${COLS}, (SELECT count(*)::int FROM guests g WHERE g.checked_in_usher_id = u.id) AS admitted
+    SELECT ${COLS}, (SELECT coalesce(sum(c.people), 0)::int FROM checkins c WHERE c.usher_id = u.id) AS admitted
     FROM ushers u WHERE u.event_id = ${eventId} ORDER BY u.created_at`;
 }
 

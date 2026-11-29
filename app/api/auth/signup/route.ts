@@ -46,6 +46,6 @@ export async function POST(req: Request) {
     { kind: "organiser", id: org.id, name: org.username },
     token ? `created an account from an invite (${org.role})` : "signed up",
   );
-  await sendVerification(org); // confirm-your-email link (no-op when email isn't set up)
+  await sendVerification(org, { welcome: true }); // welcome + confirm-your-email link (no-op when email isn't set up)
   return NextResponse.json({ ok: true }, { status: 201 });
 }

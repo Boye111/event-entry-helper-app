@@ -24,7 +24,9 @@ export function inviteMessage(opts: { name: string; event: string; link: string;
     `Hello ${opts.name}! 💌\n\n` +
     `You're invited to ${opts.event}.${admits}\n\n` +
     `Your personal invite & entry QR code:\n${opts.link}\n\n` +
-    `Please show the QR code at the gate. Don't share it — it can only be used once.`
+    (opts.seats > 1
+      ? `Please show the QR code at the gate. It lets in ${opts.seats} people in total, together or at different times. Don't share it outside your group.`
+      : `Please show the QR code at the gate. Don't share it — it can only be used once.`)
   );
 }
 

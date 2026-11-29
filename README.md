@@ -20,7 +20,7 @@ that page view (handy for screenshots).
 | `/privacy` | Anyone | Privacy policy (NDPA 2023) |
 | `/dashboard` | Organiser / helper | Getting-started checklist, your events (owned, and ones you help with), events used of your limit |
 | `/dashboard/events/new` | Organiser | Create an event: kind, name, title on invite, date, venue, dress code, note |
-| `/dashboard/events/<id>` | Owner / helper | **Guests**: stats, add, Excel/CSV import, WhatsApp/email invite, QR/card download, undo, delete (one, selected or all), CSV export |
+| `/dashboard/events/<id>` | Owner / helper | **Guests**: stats, add, Excel/CSV/PDF import, send invites (bulk email, WhatsApp queue, share to any app), QR/card download, undo, delete (one, selected or all), CSV export |
 | `/dashboard/events/<id>/card` | Owner / helper | **Invite card** design: colours, lettering, frame, wording, live preview + the real image |
 | `/dashboard/events/<id>/ushers` | Owner / helper | Ushers: personal link + PIN, turn off / reset, who admitted how many |
 | `/dashboard/events/<id>/team` | Owner (helpers can view) | Invite helpers with a one-time link, remove helpers, the event's activity log |
@@ -115,14 +115,23 @@ Neon works the same way: use its **pooled** connection string as `DATABASE_URL`.
 
 ## Guests
 
-- Add one at a time or **import Excel (.xlsx) or CSV** with a header row: `name, phone, email, seats, side, table_no`
-  (only `name` is required; `full name`, `phone number`, `table`, `group` are also understood). You see a preview and
-  any problems before anything is saved. Excel phone numbers that lost their leading 0 are fixed automatically.
-- **WhatsApp** opens WhatsApp with the invite message for that guest. **Email** (shown when the guest has an email)
-  opens your own email app with the invite ready to send. Nothing is sent automatically yet.
+- Add one at a time or **import Excel (.xlsx), CSV or PDF** with a header row: `name, phone, email, seats, side, table_no`
+  (only `name` is required; `full name`, `phone number`, `table`, `group` are also understood; a template is at
+  `/guest-list-template.csv`). You see a preview and any problems before anything is saved; ✕ removes a row. Excel phone
+  numbers that lost their leading 0 are fixed automatically.
+- **PDF** lists are read in the browser with pdf.js (`lib/pdfGuests.ts`), best effort: a heading row sets the columns,
+  otherwise each line is one guest (a phone number / email on the line is picked out). Scans and photos have no text
+  and get a clear message.
+- **Send invites…** (Guests tab): **email** everyone with an address (server sends 10 per request, the page loops with a
+  progress bar; capped at ~450 a day on Gmail; replies go to the event owner), or a **WhatsApp queue**: one tap opens the
+  next guest's chat with the message ready, and coming back moves on to the next guest. No free API sends WhatsApp
+  messages automatically; that needs the WhatsApp Business API (Meta verification, templates, paid per message).
+- Per guest: **WhatsApp**, **Email** (your own mail app), **Share…** (the phone's share menu with the card image, for
+  Instagram, Telegram, SMS…; the message is copied to paste), **Copy link**. Sent guests get a tick
+  (`invite_emailed_at` / `invite_shared_at`).
 - **Delete guests:** one at a time (**Delete** on the guest), or **Select guests to delete** → tick them →
   **Delete N**, or **Delete all guests…** (type DELETE). Deleted guests' QR codes stop working.
-- **Export CSV backup** includes every guest's code, link, email and check-in status.
+- **Export CSV backup** includes every guest's code, link, email, people in and check-in status.
 
 ## Ushers
 
@@ -226,20 +235,28 @@ footer, list in `lib/landingPhotos.ts`). Replace any of them with your own photo
 - [ ] Undo any rehearsal check-ins (or delete test guests).
 - [ ] **Export CSV backup** the morning of the event and keep it on the organiser's phone.
 - [ ] Ushers have mobile data / MiFi and charged power banks.
-- [ ] Use the **Search** tab for guests with dead phones.
+- [ ] Use the **Search** tab for guests with dead phones, and the **Let in** tab (view only) to see who has come in.
 
-## How "one scan only" works
+## How "one scan only" works (and invites for several people)
 
-Check-in is a single conditional SQL update (`lib/guests.ts → checkIn`):
+Each invite has `seats` and `seats_in` (people already admitted). Check-in is a single conditional SQL statement
+(`lib/guests.ts → checkIn`) that adds the people entering and writes the matching `checkins` row together:
 
 ```sql
-UPDATE guests SET checked_in_at = now(), checked_in_by = $usher_name, checked_in_usher_id = $usher_id
-WHERE code = $code AND event_id = $event AND checked_in_at IS NULL
-RETURNING *;
+WITH g AS (
+  UPDATE guests SET seats_in = seats_in + $n, checked_in_at = coalesce(checked_in_at, now()), ...
+  WHERE code = $code AND event_id = $event AND seats_in + $n <= seats
+  RETURNING ...
+) INSERT INTO checkins (...) SELECT ... FROM g ...
 ```
 
-Postgres row locking guarantees only one request can flip `checked_in_at` from NULL, even with several gates
-scanning the same code at the same instant. `npm run test:checkin` fires 20 parallel scans and asserts exactly one ADMIT.
+- 1-seat invite: one scan admits; any later scan is ALREADY USED.
+- Several seats: a scan answers **HOW MANY NOW?** (nothing written); the usher taps how many are at the gate and only
+  then is the update run. The same QR lets the rest in later, never more than `seats` in total.
+
+Postgres row locking means the total can never go over the seats, even with several gates scanning the same code at
+once. `npm run test:checkin` fires 20 parallel scans at a 1-seat invite (exactly one ADMIT) and 20 parallel
+1-person scans at a 5-seat invite (exactly five).
 
 ## Renaming the app, logo
 
@@ -249,17 +266,17 @@ The product name is one constant: `APP_NAME` in `lib/site.ts`. The logo ("Ring a
 
 ## Roadmap
 
-Done: events, per-event ushers with personal links, guest emails, Excel import, landing page, light/dark mode,
+Done: events, per-event ushers with personal links, guest emails, Excel/CSV/PDF import, bulk email + WhatsApp queue, partial entry, landing page, light/dark mode,
 organiser accounts (open sign-up or invite), helpers per event, super admin console, forgot password by email,
 profile + settings, activity log, limits per organiser, invite card design, getting-started guide and help.
 
 | Area | Now | Next |
 |---|---|---|
-| Email | Password reset + confirm email (Gmail or Resend) | Email invites in bulk; own domain for Resend |
-| Event rules | Seats per guest | Check-in opening/closing times, +1s, re-entry allowed or not |
-| Invites | Organiser taps WhatsApp / Email per guest | Bulk email, WhatsApp Business API template, delivery status |
-| Money | Free | Plans by guest count (Paystack / Flutterwave) |
+| Email | Welcome + confirm email, password reset, bulk invites (Gmail or Resend) | Own domain for Resend |
+| Event rules | Seats per guest, arriving together or separately | Check-in opening/closing times, re-entry allowed or not |
+| Invites | Bulk email, WhatsApp queue, share to any app | WhatsApp Business API templates, delivery status |
+| Money | Free | Ticket sales (Paystack / Flutterwave), plans by guest count |
 | Privacy | — | Privacy policy, data deletion after the event (NDPA compliance) |
 
-The core rule stays the same: **only the usher scanner checks people in, and one-scan-only is enforced by a single
-atomic SQL update.**
+The core rule stays the same: **only the usher scanner checks people in, and no invite ever admits more people than its
+seats: enforced by a single atomic SQL update.**

@@ -123,7 +123,7 @@ export default async function InvitePage({ params }: Props) {
 
         <div>
           <div className="mt-8 rounded-3xl bg-surface p-5 shadow-sm ring-1 ring-gold/20 lg:mt-0">
-            {guest.checked_in_at ? (
+            {guest.seats_in >= guest.seats ? (
               <div className="py-10">
                 <p className="text-5xl">✓</p>
                 <p className="mt-3 font-serif text-2xl">Checked in</p>
@@ -136,9 +136,14 @@ export default async function InvitePage({ params }: Props) {
                 <img src={qr} alt="Your entry QR code" className="mx-auto aspect-square w-full max-w-[340px] rounded-xl bg-white" />
                 <p className="mt-3 font-medium">Show this QR at the gate</p>
                 <p className="mt-1 text-sm text-ink/60">
-                  Admits {plural(guest.seats, "person", "people")}
+                  {guest.seats_in > 0
+                    ? `${guest.seats_in} of ${guest.seats} already in · admits ${plural(guest.seats - guest.seats_in, "more person", "more people")}`
+                    : `Admits ${plural(guest.seats, "person", "people")}`}
                   {guest.table_no ? ` · Table ${guest.table_no}` : ""}
                 </p>
+                {guest.seats > 1 && guest.seats_in === 0 && (
+                  <p className="mt-2 text-xs text-ink/50">Coming at different times? The same QR lets the rest in later.</p>
+                )}
               </>
             )}
           </div>
@@ -152,10 +157,10 @@ export default async function InvitePage({ params }: Props) {
               />
             </div>
           )}
-          {!guest.checked_in_at && (
+          {guest.seats_in < guest.seats && (
             <p className="mt-4 px-4 text-xs text-ink/50">
-              Tip: take a screenshot of this page so you have your code even without internet. This code works once.
-              Please don&apos;t share it.
+              Tip: take a screenshot of this page so you have your code even without internet.{" "}
+              {guest.seats > 1 ? `It lets in ${guest.seats} people in total.` : "This code works once."} Please don&apos;t share it.
             </p>
           )}
           {e.note && <p className="mt-8 text-sm italic text-ink/70 lg:hidden">{e.note}</p>}

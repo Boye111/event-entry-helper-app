@@ -11,8 +11,10 @@ export async function POST(req: Request) {
   const auth = await requireRole("scan");
   if (auth.error) return auth.error;
 
-  // Generous: a busy gate might scan ~1/sec, but stops scripted guessing.
-  if (!rateLimit(`checkin:${clientIp(req)}`, 120, 60_000)) {
+  // Generous: a busy gate might scan ~1/sec, but stops scripted guessing. Counted per usher / account, not per
+  // internet connection: at a venue every usher is often on the same MiFi, and they mustn't block each other.
+  const who = auth.session.usherId ? `u${auth.session.usherId}` : auth.session.role === "super" ? "super" : `o${auth.session.organiserId ?? clientIp(req)}`;
+  if (!rateLimit(`checkin:${who}`, 120, 60_000) || !rateLimit(`checkin-ip:${clientIp(req)}`, 600, 60_000)) {
     return NextResponse.json({ error: "Too many scans too fast. Wait a moment." }, { status: 429 });
   }
 
@@ -27,7 +29,7 @@ export async function POST(req: Request) {
 
   try {
     const name = auth.session.name || (auth.session.role === "usher" ? "Usher" : "Organiser");
-    return NextResponse.json(await checkIn(code, { name, id: auth.session.usherId ?? null }, eventId));
+    return NextResponse.json(await checkIn(code, { name, id: auth.session.usherId ?? null }, eventId, parsed.data.people));
   } catch (e) {
     console.error("checkin failed", e);
     return NextResponse.json({ error: "Server problem. Try again, or use manual search." }, { status: 500 });

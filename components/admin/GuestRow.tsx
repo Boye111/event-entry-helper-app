@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatCheckinTime } from "@/lib/format";
 import { useSiteUrl } from "@/components/SiteUrl";
+import { shareInvite } from "@/lib/share";
 import { joinInvite } from "@/lib/site";
 import type { Guest } from "@/lib/types";
 import { emailLink, inviteMessage, whatsappLink } from "@/lib/whatsapp";
@@ -42,13 +43,27 @@ function Status({ g }: { g: Guest }) {
     <div className="space-y-1">
       {g.checked_in_at ? (
         <div>
-          <span className={pillOk}>Arrived {formatCheckinTime(g.checked_in_at)}</span>
-          <p className="mt-1 text-xs text-ink/50">{g.checked_in_by}</p>
+          {g.seats > 1 && g.seats_in < g.seats ? (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+              {g.seats_in} of {g.seats} arrived
+            </span>
+          ) : (
+            <span className={pillOk}>
+              {g.seats > 1 ? `All ${g.seats} arrived` : `Arrived ${formatCheckinTime(g.checked_in_at)}`}
+            </span>
+          )}
+          {g.seats > 1 && <p className="mt-1 text-xs text-ink/50">First {formatCheckinTime(g.checked_in_at)}</p>}
+          <p className={`${g.seats > 1 ? "" : "mt-1 "}max-w-[10rem] truncate text-xs text-ink/50`}>{g.checked_in_by}</p>
         </div>
       ) : (
         <span className={pillMuted}>Not arrived</span>
       )}
       <Rsvp g={g} />
+      {(g.invite_emailed_at || g.invite_shared_at) && (
+        <p className="text-xs text-ink/55" title={`Last sent ${formatCheckinTime((g.invite_shared_at ?? g.invite_emailed_at)!)}`}>
+          ✓ Invite {g.invite_emailed_at && g.invite_shared_at ? "emailed & sent" : g.invite_emailed_at ? "emailed" : "sent"}
+        </p>
+      )}
     </div>
   );
 }
@@ -75,6 +90,7 @@ function Rsvp({ g }: { g: Guest }) {
 
 function Actions({ guest: g, eventTitle, onEdit, onChanged, tourFirst }: Omit<Props, "selectable" | "selected" | "onToggle">) {
   const [copied, setCopied] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const link = joinInvite(useSiteUrl(), g.code);
   const message = inviteMessage({ name: g.name, event: eventTitle, link, seats: g.seats });
 
@@ -88,8 +104,31 @@ function Actions({ guest: g, eventTitle, onEdit, onChanged, tourFirst }: Omit<Pr
     }
   }
 
+  // Opening WhatsApp / the share menu counts as sent (the organiser can't be watched pressing Send).
+  function markSent() {
+    void fetch(`/api/org/guests/${g.id}/sent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ how: "shared" }),
+    })
+      .then(onChanged)
+      .catch(() => {});
+  }
+
+  async function share() {
+    const r = await shareInvite({ code: g.code, name: g.name, message, link });
+    if (r === "shared" || r === "copied") markSent();
+    const note =
+      r === "shared" ? "Message copied: paste it in the chat if the app didn't add it." : r === "copied" ? "Message copied: paste it into any app." : r === "unsupported" ? null : "";
+    if (note === null) return void prompt("Copy this message:", message);
+    if (!note) return;
+    setShareNote(note);
+    setTimeout(() => setShareNote(null), 4000);
+  }
+
   async function undo() {
-    if (!confirm(`Undo check-in for ${g.name}? Their QR will work again at the gate.`)) return;
+    const what = g.seats > 1 ? `All ${g.seats} people on this invite will count as not arrived` : "Their QR will work again at the gate";
+    if (!confirm(`Undo check-in for ${g.name}? ${what}.`)) return;
     const res = await fetch(`/api/org/guests/${g.id}/undo`, { method: "POST" }).catch(() => null);
     if (!res?.ok) alert("Could not undo. Try again.");
     onChanged();
@@ -104,14 +143,17 @@ function Actions({ guest: g, eventTitle, onEdit, onChanged, tourFirst }: Omit<Pr
 
   return (
     <div className="flex flex-wrap gap-1.5" data-tour={tourFirst ? "guest-actions" : undefined}>
-      <a className={`${smallBtn} ${waBtn}`} href={whatsappLink(g.phone, message)} target="_blank" rel="noreferrer">
+      <a className={`${smallBtn} ${waBtn}`} href={whatsappLink(g.phone, message)} target="_blank" rel="noreferrer" onClick={markSent}>
         WhatsApp
       </a>
       {g.email && (
-        <a className={smallBtn} href={emailLink(g.email, `Your invitation: ${eventTitle}`, message)}>
+        <a className={smallBtn} href={emailLink(g.email, `Your invitation: ${eventTitle}`, message)} onClick={markSent}>
           Email
         </a>
       )}
+      <button className={smallBtn} onClick={share} title="Instagram, Telegram, SMS and other apps">
+        Share…
+      </button>
       <button className={smallBtn} onClick={copy}>
         {copied ? "Copied ✓" : "Copy link"}
       </button>
@@ -135,6 +177,11 @@ function Actions({ guest: g, eventTitle, onEdit, onChanged, tourFirst }: Omit<Pr
       <button className={`${smallBtn} text-red-600 dark:text-red-400`} onClick={remove}>
         Delete
       </button>
+      {shareNote && (
+        <p className="w-full text-xs text-ink/60" role="status">
+          {shareNote}
+        </p>
+      )}
     </div>
   );
 }

@@ -48,10 +48,23 @@ export function GuestImport({ eventId, onImported }: { eventId: number; onImport
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  function show(records: Record<string, unknown>[], headers: string[]) {
+  const [headers, setHeaders] = useState<string[]>([]);
+  const [fromPdf, setFromPdf] = useState(false);
+  const [reading, setReading] = useState(false);
+
+  function show(records: Record<string, unknown>[], hs: string[]) {
     const parsed = toRows(records);
-    setErrors(check(parsed, headers));
-    setRows(parsed);
+    setHeaders(hs);
+    setErrors(parsed.length ? check(parsed, hs) : ["No guests found in that file."]);
+    setRows(parsed.length ? parsed : null);
+  }
+
+  /** Preview clean-up: drop a row that isn't a guest (e.g. a title line read from a PDF). */
+  function removeRow(i: number) {
+    if (!rows) return;
+    const next = rows.filter((_, n) => n !== i);
+    setRows(next.length ? next : null);
+    setErrors(next.length ? check(next, headers) : []);
   }
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -60,8 +73,26 @@ export function GuestImport({ eventId, onImported }: { eventId: number; onImport
     setMessage(null);
     setErrors([]);
     setRows(null);
+    setFromPdf(false);
     if (!file) return;
 
+    if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") {
+      setReading(true);
+      try {
+        const { readPdfGuests } = await import("@/lib/pdfGuests");
+        const r = await readPdfGuests(file);
+        if ("error" in r) setErrors([r.error]);
+        else {
+          setFromPdf(true);
+          show(r.records, r.headers);
+        }
+      } catch {
+        setErrors(["Could not read that PDF. Save the list as Excel (.xlsx) or CSV and upload that instead."]);
+      } finally {
+        setReading(false);
+      }
+      return;
+    }
     if (/\.xlsx$/i.test(file.name)) {
       try {
         const { readSheet } = await import("read-excel-file/browser");
@@ -112,16 +143,24 @@ export function GuestImport({ eventId, onImported }: { eventId: number; onImport
   return (
     <div className="space-y-3">
       <p className="text-sm text-ink/70">
-        Upload an <b>Excel (.xlsx)</b> or <b>CSV</b> file with a header row. Columns:{" "}
+        Upload an <b>Excel (.xlsx)</b>, <b>CSV</b> or <b>PDF</b> file with a header row. Columns:{" "}
         <code className="rounded bg-ink/5 px-1">name, phone, email, seats, side, table_no</code>. Only{" "}
-        <b>name</b> is required.
+        <b>name</b> is required.{" "}
+        <a href="/guest-list-template.csv" download className="font-medium underline underline-offset-2">
+          Download a template
+        </a>
+      </p>
+      <p className="text-xs text-ink/55">
+        PDFs are read as well as possible: neat typed tables work best, scans and photos can&apos;t be read. Check the
+        preview before importing.
       </p>
       <input
         type="file"
-        accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        accept=".csv,.xlsx,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         onChange={onFile}
         className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-4 file:py-2 file:font-semibold file:text-on-ink"
       />
+      {reading && <p className="text-sm text-ink/60">Reading the PDF…</p>}
       {message && <p className="font-medium text-green-700 dark:text-green-400">{message}</p>}
       {errors.length > 0 && (
         <ul className={errorBox}>
@@ -134,11 +173,17 @@ export function GuestImport({ eventId, onImported }: { eventId: number; onImport
       {rows && (
         <>
           <p className="text-sm font-medium">Preview: {rows.length} guests</p>
+          {fromPdf && (
+            <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
+              Read from a PDF: check every row. Tap ✕ to remove lines that aren&apos;t guests (titles, notes). To fix a
+              name, import and then Edit the guest.
+            </p>
+          )}
           <div className="max-h-72 overflow-auto rounded-lg ring-1 ring-ink/10">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="sticky top-0 bg-ivory text-left">
                 <tr>
-                  {["Name", "Phone", "Email", "Seats", "Side", "Table"].map((h) => (
+                  {["", "Name", "Phone", "Email", "Seats", "Side", "Table"].map((h) => (
                     <th key={h} className="px-3 py-2 font-medium">
                       {h}
                     </th>
@@ -148,6 +193,16 @@ export function GuestImport({ eventId, onImported }: { eventId: number; onImport
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={i} className="border-t border-ink/5">
+                    <td className="pl-2">
+                      <button
+                        type="button"
+                        onClick={() => removeRow(i)}
+                        className="rounded px-1.5 py-0.5 text-ink/50 hover:bg-red-50 hover:text-red-600"
+                        aria-label={`Remove row ${i + 1}`}
+                      >
+                        ✕
+                      </button>
+                    </td>
                     <td className="px-3 py-1.5">{r.name || <span className="text-red-600">missing</span>}</td>
                     <td className="px-3 py-1.5">{r.phone}</td>
                     <td className="px-3 py-1.5">{r.email}</td>
@@ -163,7 +218,7 @@ export function GuestImport({ eventId, onImported }: { eventId: number; onImport
             <button onClick={save} disabled={busy || errors.length > 0} className={primaryBtn}>
               {busy ? "Importing…" : `Import ${rows.length} guests`}
             </button>
-            <button onClick={() => setRows(null)} className="rounded-lg px-4 py-2.5 hover:bg-ink/5">
+            <button onClick={() => { setRows(null); setErrors([]); }} className="rounded-lg px-4 py-2.5 hover:bg-ink/5">
               Cancel
             </button>
           </div>

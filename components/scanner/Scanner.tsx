@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Stats } from "@/lib/types";
 import { CameraView } from "./CameraView";
 import { feedback, unlockAudio } from "./feedback";
+import { LetInList } from "./LetInList";
 import { ManualSearch } from "./ManualSearch";
 import { ResultScreen, type ScanOutcome } from "./ResultScreen";
 
@@ -20,7 +21,7 @@ export function Scanner({ usherName, eventName, eventId, backHref }: Props) {
   const eventQuery = eventId ? `&event=${eventId}` : "";
   // Organisers (who pass an eventId) log in at /login; ushers at their personal link.
   const loginHref = eventId ? "/login" : "/scan/login";
-  const [tab, setTab] = useState<"scan" | "search">("scan");
+  const [tab, setTab] = useState<"scan" | "search" | "letin">("scan");
   const [result, setResult] = useState<ScanOutcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -43,14 +44,14 @@ export function Scanner({ usherName, eventName, eventId, backHref }: Props) {
   }, [refreshStats]);
 
   const submit = useCallback(
-    async (code: string) => {
+    async (code: string, people?: number) => {
       setBusy(true);
       let outcome: ScanOutcome;
       try {
         const res = await fetch("/api/checkin", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code, eventId: eventId ?? undefined }),
+          body: JSON.stringify({ code, eventId: eventId ?? undefined, people }),
         });
         if (res.status === 401) {
           window.location.href = loginHref;
@@ -64,7 +65,9 @@ export function Scanner({ usherName, eventName, eventId, backHref }: Props) {
       feedback(
         outcome.status === "admitted"
           ? "ok"
-          : outcome.status === "already_used"
+          : outcome.status === "choose"
+            ? "ask"
+            : outcome.status === "already_used"
             ? "used"
             : outcome.status === "invalid" || outcome.status === "wrong_event"
               ? "invalid"
@@ -87,6 +90,17 @@ export function Scanner({ usherName, eventName, eventId, backHref }: Props) {
       void submit(text);
     },
     [result, busy, submit],
+  );
+
+  // Multi-seat invite: the usher picked how many are entering now. Same code, now with a count.
+  const choose = useCallback(
+    (people: number) => {
+      if (result?.status !== "choose") return;
+      const code = result.guest.code;
+      setResult(null);
+      void submit(code, people);
+    },
+    [result, submit],
   );
 
   const next = useCallback(() => {
@@ -129,8 +143,10 @@ export function Scanner({ usherName, eventName, eventId, backHref }: Props) {
       <div className="flex-1 relative overflow-hidden">
         {tab === "scan" ? (
           <CameraView onDecode={onDecode} paused={!!result || busy} />
-        ) : (
+        ) : tab === "search" ? (
           <ManualSearch onCheckIn={submit} busy={busy} eventQuery={eventQuery} />
+        ) : (
+          <LetInList eventQuery={eventQuery} />
         )}
         {busy && !result && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-bold">
@@ -139,19 +155,19 @@ export function Scanner({ usherName, eventName, eventId, backHref }: Props) {
         )}
       </div>
 
-      <nav className="grid grid-cols-2 bg-zinc-900 pb-[env(safe-area-inset-bottom)]">
-        {(["scan", "search"] as const).map((t) => (
+      <nav className="grid grid-cols-3 bg-zinc-900 pb-[env(safe-area-inset-bottom)]">
+        {(["scan", "search", "letin"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`py-5 text-lg font-semibold ${tab === t ? "bg-white text-black" : "text-white/70"}`}
+            className={`py-5 text-base font-semibold sm:text-lg ${tab === t ? "bg-white text-black" : "text-white/70"}`}
           >
-            {t === "scan" ? "📷 Scan" : "🔍 Search"}
+            {t === "scan" ? "📷 Scan" : t === "search" ? "🔍 Search" : "✓ Let in"}
           </button>
         ))}
       </nav>
 
-      {result && <ResultScreen result={result} onNext={next} />}
+      {result && <ResultScreen result={result} onNext={next} onChoose={choose} />}
     </div>
   );
 }

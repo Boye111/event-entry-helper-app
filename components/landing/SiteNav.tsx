@@ -18,7 +18,7 @@ const LINKS = [
 
 /**
  * Top bar of the public pages. Over the hero photo it is a dark see-through bar with light text;
- * once the page scrolls it turns into a solid bar in the page colours. On phones the links fold into a menu.
+ * once the page scrolls it turns into a solid bar in the page colours. On phones the page links fold into a menu; Log in and Sign up always stay on the bar.
  */
 export function SiteNav({ overHero = true }: { overHero?: boolean }) {
   const [solid, setSolid] = useState(!overHero);
@@ -44,7 +44,7 @@ export function SiteNav({ overHero = true }: { overHero?: boolean }) {
     <header
       className={`fixed inset-x-0 top-0 z-40 pt-[env(safe-area-inset-top)] transition-colors duration-300 ${light ? BAR_DARK : BAR_SOLID}`}
     >
-      <nav className="mx-auto flex h-16 max-w-[90rem] items-center gap-2 px-5 sm:px-8" aria-label="Main">
+      <nav className="mx-auto flex h-16 max-w-[90rem] items-center gap-1 px-4 sm:gap-2 sm:px-8" aria-label="Main">
         <Link href="/" className="mr-auto rounded-md focus-visible:outline-2 focus-visible:outline-offset-4" onClick={() => setOpen(false)}>
           <Logo textClass={light ? "text-white" : ""} markClass={`h-7 w-7 ${light ? "text-white" : "text-ink"}`} ring={light ? "#e9cf9f" : undefined} />
         </Link>
@@ -57,16 +57,19 @@ export function SiteNav({ overHero = true }: { overHero?: boolean }) {
             </li>
           ))}
         </ul>
-        <ThemeToggle className={`ml-1 hidden sm:inline-flex ${light ? "!text-white !ring-white/40 hover:!bg-white/15" : ""}`} />
+        {/* Wrapped: the toggle's own inline-flex would beat `hidden`. On phones it lives in the menu. */}
+        <span className="ml-1 hidden sm:inline-flex">
+          <ThemeToggle className={light ? "!text-white !ring-white/40 hover:!bg-white/15" : ""} />
+        </span>
         <Link
           href="/login"
-          className={`hidden rounded-full px-4 py-2 text-[15px] font-medium transition sm:inline-flex ${light ? "hover:bg-white/15" : "hover:bg-ink/5"}`}
+          className={`inline-flex shrink-0 rounded-full px-2.5 py-2 text-[15px] font-medium transition sm:px-4 ${light ? "hover:bg-white/15" : "hover:bg-ink/5"}`}
         >
           Log in
         </Link>
         <Link
           href="/signup"
-          className={`rounded-full px-5 py-2.5 text-[15px] font-semibold transition active:scale-[0.97] ${
+          className={`shrink-0 rounded-full px-3.5 py-2.5 text-[15px] font-semibold transition active:scale-[0.97] sm:px-5 ${
             light ? "bg-white text-[#2b2622] hover:bg-[#f3e3dc]" : "bg-ink text-on-ink hover:opacity-90"
           }`}
         >
@@ -97,9 +100,6 @@ export function SiteNav({ overHero = true }: { overHero?: boolean }) {
             ))}
           </ul>
           <div className="mt-4 flex items-center gap-3">
-            <Link href="/login" className="flex-1 rounded-full py-3 text-center font-medium ring-1 ring-ink/20">
-              Log in
-            </Link>
             <ThemeToggle />
           </div>
         </div>

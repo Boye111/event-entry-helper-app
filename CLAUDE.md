@@ -2,46 +2,42 @@
 
 ## ▶ Where we stopped (read this first, keep it current)
 
-_Last updated: 2026-11-27. Update this section at the end of every working session._
+_Last updated: 2026-11-29. Update this section at the end of every working session._
 
-**Status:** the app is now **Ospiti** (`APP_NAME` in `lib/site.ts`). Built, tested and **pushed to `main` on 2026-11-27**
-(Supabase migrated first; Gmail env vars set in Vercel by the owner): new landing page (photos from Pexels in
-`public/landing/`), open sign-up with limits, login with username or email, forgot password by email (Resend),
-profile + Settings (profile, security, appearance, account & limits, help), profile reminder banner,
-getting-started checklist, "How this works" panels + `/dashboard/help` guides, invite card designer (theme, accent,
-lettering, frame, wording) used by the card image, WhatsApp preview and invite page, activity log (per event on
-the Team tab, everything on `/admin`), super admin sign-up switch + default and per-account limits.
-Tests on a production build: `test:organisers` 96, `test:checkin` 50, `test:accounts` 82, all passing.
-The local `.env` also holds `SUPABASE_DATABASE_URL` (live pooler) for running migrations: `DATABASE_URL=<that> npx tsx db/migrate.ts`.
-The owner tested the previous version on a real phone and it worked.
+**Status:** **Ospiti** (`APP_NAME` in `lib/site.ts`). The 2026-11-29 batch below was tested, the live Supabase was
+migrated (checked: new columns present, the 1 existing live check-in copied into `checkins`), then **pushed to `main`**.
+The local `.env` holds `SUPABASE_DATABASE_URL` (live pooler) for migrations: `DATABASE_URL=<that> npx tsx db/migrate.ts`.
+Not yet tried on a real phone by the owner: the HOW MANY NOW? screen, Let in tab, Send invites, Share…, PDF import.
 
-**Already done for this version:** `npm run db:migrate` was run against Supabase (adds profile columns,
-`app_config`, `password_resets`, `activity_log`, `events.card_design`), then push. Open sign-up is **on** by
-default (5 events, 1,000 guests per event); switch it at `/admin` → Sign-up & limits. For reset emails add
-`RESEND_API_KEY` + `EMAIL_FROM` in Vercel (needs a domain verified in Resend); without them the live forgot-password
-page tells people to ask the app owner. Still to do on the live site from last time: invite the friend's account,
-Move any old event worth keeping, then **Delete all events with no owner**.
+**2026-11-29 batch (owner's choices in brackets):**
+- **Partial entry** (chosen over one QR per person): a multi-seat invite can come in parts; scanner asks HOW MANY NOW?;
+  `guests.seats_in` + `checkins` table; migration copies old check-ins over (seats_in = seats).
+- **Ushers:** read-only **Let in** tab showing everyone admitted by any usher (owner chose "everyone", not just their own);
+  camera restarts after switching apps; rate limits per usher, not per MiFi IP. Usher sessions already last 7 days.
+- **Mass invites** (email + WhatsApp queue chosen): Send invites… panel; bulk email in batches; WhatsApp "next guest"
+  queue; **Share…** button (phone share sheet → Instagram, Telegram, SMS…; websites can't post into Instagram DMs).
+- **PDF guest lists** (with preview chosen), plus ✕ to drop preview rows and a CSV template.
+- **Welcome email** at sign-up (replaces the plain confirm email; includes the confirm button).
+- Phone header shows **Log in** next to Sign up (was hidden in the menu).
+Tests (production build): `test:checkin` 71, `test:organisers` and `test:accounts` all passing (see README for how).
 
-**Who the app is for:** built first for one organiser (a friend of the owner, running a wedding); now open to other
-organisers (open sign-up with limits, switchable to invite-only).
+**Still to do on the live site (owner):** invite the friend's account, Move any old event worth keeping, then
+**Delete all events with no owner**.
 
 **Private notes:** `PROJECT_NOTES.local.md` in the project folder (gitignored) has the owner's fuller notes.
-
-**Second batch (2026-11-27, after the first push):** email via Gmail SMTP (`GMAIL_USER` + `GMAIL_APP_PASSWORD`,
-nodemailer) or Resend; email confirmation (`email_verifications`, `/verify-email/[token]`, blue banner, non-blocking);
-welcome tour (`components/admin/Tour.tsx`, `data-tour` attributes, `organisers.tour_seen_at`, event tour per device);
-RSVP on the invite page (`/api/rsvp/[code]`, guests.rsvp_*, `events.rsvp_enabled`, never checks in); `/privacy`
-(NDPA 2023). The owner chose Gmail because Resend can't verify `event-entry-one.vercel.app` (live address).
-Logo: the owner picked **C "Ring and code"** (gold ring around a QR corner). `components/Logo.tsx` draws it; all
-files (SVG/PNG, light/dark/one-colour, lockup, app icon) are in `public/brand`, plus `app/favicon.ico`, `app/icon.png`,
-`app/apple-icon.png`; regenerate with `python scripts/brand/make-brand.py` (see `scripts/brand/README.md`).
+Logo: **C "Ring and code"** (`components/Logo.tsx`, files in `public/brand`, `python scripts/brand/make-brand.py`).
+Hero photo: the owner's sister and her husband at the gazebo (`public/landing/couple-hero.jpg`).
+Email: Gmail SMTP (`GMAIL_USER` + `GMAIL_APP_PASSWORD`) on Vercel, because Resend can't verify `event-entry-one.vercel.app`.
 
 **Backlog (agreed ideas, not built yet), roughly in priority order:**
-1. A custom domain (lets Resend send, nicer invite links). Changing SITE_URL after invites are sent breaks old QRs.
-2. Bulk invites (email all / WhatsApp Business templates).
-3. Next.js 16 upgrade (npm audit: postcss advisory inside next 15; build-time only).
-4. Impersonation ("see what this organiser sees") — deliberately skipped; opening their events covers it.
-5. Paid plans (Paystack / Flutterwave) if limits ever need to be sold; privacy policy + NDPA data deletion.
+1. A custom domain (lets Resend send, nicer invite links). Changing SITE_URL after invites are sent breaks old QRs —
+   do this before real invites go out in bulk.
+2. **Ticket sales** (owner asked, "later"): paid entry via Paystack / Flutterwave, a paid ticket = a guest with a QR.
+3. WhatsApp Business API templates (truly automatic WhatsApp sending; Meta verification, paid per message).
+4. Next.js 16 upgrade (npm audit: postcss advisory inside next 15; build-time only).
+5. Suggested to the owner, not agreed yet: reminder message the day before, thank-you message after, scanner that
+   keeps working through short signal drops (offline queue).
+6. Impersonation ("see what this organiser sees") — deliberately skipped. Paid plans if limits ever need to be sold.
 
 ## What this project is
 
@@ -57,14 +53,13 @@ especially) — organisers, ushers and guests are all on phones.
 ## Core rules (do not break these)
 
 1. **Only the scanner can check someone in.** The guest invite page (`/invite/[code]`) must NEVER mark a guest as checked in.
-2. **One-scan-only is enforced in the database, atomically.** Check-in is a single conditional update, never "read then write":
-   ```sql
-   UPDATE guests SET checked_in_at = now(), checked_in_by = $2
-   WHERE code = $1 AND event_id = $3 AND checked_in_at IS NULL
-   RETURNING *;
-   ```
-   1 row → ADMIT · 0 rows → code exists in this event → ALREADY USED (time + usher) · other event → WRONG EVENT · else INVALID.
-   Must stay correct when several ushers scan at the same time (tested with a 20-way race).
+2. **No invite admits more people than its seats, enforced in the database, atomically.** Check-in is one conditional
+   statement (UPDATE + `checkins` insert in one CTE), never "read then write":
+   `UPDATE guests SET seats_in = seats_in + $n, checked_in_at = coalesce(checked_in_at, now()) ... WHERE code = $1 AND event_id = $3 AND seats_in + $n <= seats`.
+   A fresh scan (no `people`) only admits when exactly 1 seat is left (all 1-seat invites); otherwise it writes nothing
+   and answers **CHOOSE** (usher taps how many are at the gate, resent with `people`). 0 rows → seats left → CHOOSE ·
+   none left → ALREADY USED (entries: time + usher) · other event → WRONG EVENT · else INVALID. `checked_in_at/by` =
+   FIRST arrival. Tested with a 20-way race on a 1-seat invite and 20 parallel 1-person scans on a 5-seat invite.
 3. **Codes and tokens are unguessable** (`nanoid`, look-alike-free alphabet in `lib/codes.ts`). Never sequential IDs in URLs or QRs.
 4. **Tenant isolation:** an organiser/helper must never see or change another organiser's events, guests, ushers
    or invites. **Every organiser route uses `requireEvent` / `requireRowOf` / `pageEvent` from `lib/auth.ts`**
@@ -122,6 +117,9 @@ Never commit `.env`. `.env.example` lists every key. `NEXT_PUBLIC_SITE_URL` is l
   add-guest and import routes (`lib/config.ts`); the event OWNER's limit applies to helpers' additions too.
 - `password_resets` (token SHA-256 only, 60 min, one use, conditional UPDATE) · `activity_log` (actor + event names copied
   in; `lib/activity.ts`, writes never fail the action) · `events.card_design` JSONB (`lib/cardDesign.ts`, read with `readDesign`)
+- `guests.seats_in` (people admitted, 0..seats, CHECK) + `checkins` (event_id, guest_id, people, usher_id, usher_name, at):
+  one row per admit; undo clears both. Usher "admitted" counts = sum of their `checkins.people`.
+- `guests.invite_emailed_at` / `invite_shared_at` (bulk sending ticks) · `organisers.welcome_sent_at`
 - `event_helpers` (event_id, organiser_id)
 - `invites` (id, token, label, created_by, event_id, expires_at, used_at, used_by, revoked_at)
 - `settings`: legacy single row, only used to migrate very old data into `events`
@@ -143,11 +141,19 @@ Never commit `.env`. `.env.example` lists every key. `NEXT_PUBLIC_SITE_URL` is l
   QR/card download, undo check-in, delete one / selected / all, CSV export); `/[id]/ushers`; `/[id]/team` (owner, helpers, helper invite
   links); `/[id]/details` (edit, photo, delete by typing DELETE); `/dashboard/account` (password, email).
 - `/invite/[code]` public read-only invite + big QR + Open Graph preview. Never checks in.
-- `/scan` full-screen camera scanner + manual search, locked to one event; results: ADMIT / ALREADY USED / WRONG EVENT / INVALID.
+- `/scan` full-screen camera scanner + manual search + **Let in** (read-only list of everyone admitted, any usher,
+  `/api/checkin/recent`), locked to one event; results: ADMIT / HOW MANY NOW? / ALREADY USED / WRONG EVENT / INVALID.
+  The camera stops when the page is hidden and restarts when the usher comes back from another app.
 - APIs: `/api/auth/{login,admin,signup,join,usher,logout}`, `/api/org/...` (events, guests, ushers, team,
   invites, account), `/api/admin/...` (invites, organisers, events move), `/api/checkin`, `/api/guests/search`,
   `/api/headcount`, `/api/qr/[code]`, `/api/card/[code]`, `/api/og/[code]`, `/api/photo/[publicId]`.
-- Rate limits (in-memory per IP): logins, sign-up, check-in, forgot password (5/15 min), reset, password change, RSVP (30/15 min).
+- Rate limits (in-memory): per IP for logins, sign-up, forgot password (5/15 min), reset, password change, RSVP (30/15 min).
+  Ushers share one MiFi at venues, so check-in is limited **per usher/account** (120/min) and usher login per link (8/15 min),
+  with only loose per-IP caps.
+- Sending invites: `/api/org/events/[id]/send` (GET counts, POST one batch of 10 emails; page loops, Gmail cap ~450/24h,
+  reply-to = event owner; `lib/inviteEmail.ts`), `/api/org/guests/[id]/sent` (mark shared / unsent). Share button =
+  `lib/share.ts` (Web Share API with the card PNG; message copied to clipboard). PDF import = `lib/pdfGuests.ts` (pdf.js
+  in the browser, legacy build; worker bundled via `new URL(..., import.meta.url)`).
 - `/api/rsvp/[code]` is public (the unguessable code is the key) and only ever writes rsvp_* columns: rule 1 still holds.
 - New APIs: `/api/auth/{forgot,reset}`, `/api/org/account` (PATCH profile), `/api/org/account/{password,prefs}`,
   `/api/org/events/[id]/card` (GET preview image with `?d=<design json>`, PUT save), `/api/admin/config`.

@@ -10,7 +10,8 @@ const schema = z.object({ token: z.string().min(1).max(40), pin: z.string().min(
 const TOO_MANY = { error: "Too many attempts. Wait 15 minutes and try again." };
 
 export async function POST(req: Request) {
-  if (!rateLimit(`usher-login:${clientIp(req)}`, 10, 15 * 60_000)) {
+  // Loose per connection (all ushers at a venue may share one MiFi); the strict limit is per link, below.
+  if (!rateLimit(`usher-login:${clientIp(req)}`, 60, 15 * 60_000)) {
     return NextResponse.json(TOO_MANY, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));

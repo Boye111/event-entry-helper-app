@@ -74,13 +74,14 @@ export function ManualSearch({
                   {g.phone ? ` · ${g.phone}` : ""}
                 </p>
                 {g.checked_in_at && (
-                  <p className="text-sm text-red-400">
-                    Arrived {formatCheckinTime(g.checked_in_at)} · {g.checked_in_by}
+                  <p className={`text-sm ${g.seats_in >= g.seats ? "text-red-400" : "text-amber-300"}`}>
+                    {g.seats > 1 ? `${g.seats_in} of ${g.seats} in · first ` : "Arrived "}
+                    {formatCheckinTime(g.checked_in_at)} · {g.checked_in_by}
                   </p>
                 )}
               </div>
-              {g.checked_in_at ? (
-                <span className="shrink-0 rounded-lg bg-zinc-700 px-3 py-2 text-sm">Arrived</span>
+              {g.seats_in >= g.seats ? (
+                <span className="shrink-0 rounded-lg bg-zinc-700 px-3 py-2 text-sm">{g.seats > 1 ? "All in" : "Arrived"}</span>
               ) : (
                 <button
                   disabled={busy}
@@ -103,7 +104,12 @@ export function ManualSearch({
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-black">
             <p className="text-lg">Check in</p>
             <p className="text-2xl font-bold">{confirm.name}</p>
-            <p className="text-black/60 mt-1">{plural(confirm.seats, "seat")} — ask for ID if unsure.</p>
+            <p className="text-black/60 mt-1">
+              {confirm.seats > 1
+                ? `${confirm.seats - confirm.seats_in} of ${confirm.seats} still to come. You'll choose how many are here now.`
+                : plural(confirm.seats, "seat")}{" "}
+              Ask for ID if unsure.
+            </p>
             <div className="mt-6 grid grid-cols-2 gap-3">
               <button onClick={() => setConfirm(null)} className="rounded-xl bg-zinc-200 py-4 font-semibold">
                 Cancel

@@ -19,6 +19,12 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (!parsed.success) return NextResponse.json({ error: firstError(parsed.error) }, { status: 400 });
   const guest = await updateGuest(id!, parsed.data);
   if (!guest) return NextResponse.json({ error: "Guest not found" }, { status: 404 });
+  if (guest === "too_few_seats") {
+    return NextResponse.json(
+      { error: "More people have already come in on this invite than that. Undo the check-in first, or keep more seats." },
+      { status: 400 },
+    );
+  }
   return NextResponse.json({ guest });
 }
 

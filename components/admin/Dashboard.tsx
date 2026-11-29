@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Guest, Stats } from "@/lib/types";
 import { AdminHeader, LocalUrlBanner, type Viewer } from "./AdminHeader";
+import { BulkSend } from "./BulkSend";
 import { GuestForm } from "./GuestForm";
 import { GuestImport } from "./GuestImport";
 import { HowTo } from "./HowTo";
@@ -26,7 +27,7 @@ export function Dashboard({
   const [guests, setGuests] = useState<Guest[] | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [panel, setPanel] = useState<"add" | "import" | null>(null);
+  const [panel, setPanel] = useState<"add" | "import" | "send" | null>(null);
   const [editing, setEditing] = useState<Guest | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const failures = useRef(0);
@@ -73,7 +74,7 @@ export function Dashboard({
         guests: guests.length,
         seats: guests.reduce((n, g) => n + g.seats, 0),
         arrived_guests: guests.filter((g) => g.checked_in_at).length,
-        arrived_seats: guests.reduce((n, g) => n + (g.checked_in_at ? g.seats : 0), 0),
+        arrived_seats: guests.reduce((n, g) => n + g.seats_in, 0),
       },
     [guests],
   );
@@ -180,10 +181,18 @@ export function Dashboard({
           <button onClick={() => setPanel(panel === "add" ? null : "add")} className={primaryBtn}>
             + Add guest
           </button>
-          <button onClick={() => setPanel(panel === "import" ? null : "import")} className={secondaryBtn}>
-            Import Excel / CSV
+          <button
+            onClick={() => setPanel(panel === "send" ? null : "send")}
+            className={secondaryBtn}
+            disabled={!guests?.length}
+            data-tour="send-invites"
+          >
+            Send invites…
           </button>
-          <a href={`/api/org/events/${event.id}/export`} className={`${secondaryBtn} col-span-2 sm:col-span-1`}>
+          <button onClick={() => setPanel(panel === "import" ? null : "import")} className={secondaryBtn}>
+            Import list
+          </button>
+          <a href={`/api/org/events/${event.id}/export`} className={secondaryBtn}>
             Export CSV backup
           </a>
         </div>
@@ -192,6 +201,8 @@ export function Dashboard({
           <section className={`${card} p-4 sm:p-5`}>
             {panel === "add" ? (
               <GuestForm eventId={event.id} eventKind={event.type} onSaved={load} />
+            ) : panel === "send" ? (
+              <BulkSend eventId={event.id} eventTitle={event.title} guests={guests ?? []} onChanged={() => void load()} />
             ) : (
               <GuestImport eventId={event.id} onImported={() => void load()} />
             )}
