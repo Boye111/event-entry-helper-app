@@ -103,6 +103,14 @@ the app itself connects directly as the database owner and is not affected. Neve
 
 Neon works the same way: use its **pooled** connection string as `DATABASE_URL`.
 
+## Staging (safe test copy for people and AI testers)
+
+Every branch other than `main` deploys on Vercel as a **preview** copy. Point Preview at a second Supabase
+project and you get a staging site with fake data, fixed demo logins and a yellow STAGING badge.
+Setup and everyday workflow: [docs/STAGING.md](docs/STAGING.md). Brief to paste into AI browser agents:
+[docs/AI_TESTING_BRIEF.md](docs/AI_TESTING_BRIEF.md). Reset the demo data with `npm run staging:seed`
+(`-- --fresh` wipes staging first).
+
 ## Events
 
 - One organiser login runs any number of events. Each event has its own guests, ushers, photo, stats and scanner.

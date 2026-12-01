@@ -2,7 +2,14 @@
 
 ## ▶ Where we stopped (read this first, keep it current)
 
-_Last updated: 2026-11-29. Update this section at the end of every working session._
+_Last updated: 2026-12-01. Update this section at the end of every working session._
+
+**2026-12-01: staging (code done locally, not pushed; owner still has to do the Supabase/Vercel clicks in
+`docs/STAGING.md`).** `npm run staging:seed` (scripts/staging-seed.ts, reads `STAGING_DATABASE_URL` only, refuses
+any DB without the `staging_marker` table unless it's empty) · `lib/env.ts isStaging()` (Vercel Preview or
+`APP_ENV=staging`) → STAGING badge + noindex · on Preview `siteUrl()` uses the branch address, so staging QRs never
+point at live · `docs/AI_TESTING_BRIEF.md` for AI browser testers. Next agreed: fix admin page (owner says it's
+"not really working", details not given yet), GitHub Actions checks, sign-up notification email, Sentry.
 
 **Status:** **Ospiti** (`APP_NAME` in `lib/site.ts`). The 2026-11-29 batch below was tested, the live Supabase was
 migrated (checked: new columns present, the 1 existing live check-in copied into `checkins`), then **pushed to `main`**.

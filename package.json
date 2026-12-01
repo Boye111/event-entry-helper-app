@@ -9,6 +9,7 @@
     "lint": "eslint",
     "db:migrate": "tsx db/migrate.ts",
     "db:seed": "tsx db/seed.ts",
+    "staging:seed": "tsx --conditions=react-server scripts/staging-seed.ts",
     "test:checkin": "tsx scripts/test-checkin.ts",
     "test:organisers": "tsx scripts/test-organisers.ts",
     "test:accounts": "tsx scripts/test-accounts.ts"

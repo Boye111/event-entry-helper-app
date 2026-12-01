@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Great_Vibes, Inter, Montserrat, Playfair_Display } from "next/font/google";
 import { SiteUrlProvider } from "@/components/SiteUrl";
+import { StagingBadge } from "@/components/StagingBadge";
+import { isStaging } from "@/lib/env";
 import { APP_NAME } from "@/lib/site";
 import { siteUrl } from "@/lib/siteUrl";
 import "./globals.css";
@@ -22,6 +24,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: "Personal QR invitations on WhatsApp and one-scan-only gate check-in for weddings and events.",
+  // The staging copy must never show up in search results.
+  ...(isStaging() ? { robots: { index: false, follow: false } } : {}),
 };
 
 export const viewport: Viewport = {
@@ -49,6 +53,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className={`${fonts} antialiased`}>
         <SiteUrlProvider value={siteUrl()}>{children}</SiteUrlProvider>
+        {isStaging() && <StagingBadge />}
       </body>
     </html>
   );
